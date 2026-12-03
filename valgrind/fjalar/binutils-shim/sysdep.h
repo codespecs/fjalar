@@ -76,6 +76,96 @@
 
 #define abort() my_abort ()
 
+/* Output.  The copies of Binutils files print a dump of an ELF file's
+   contents to standard output, which Fjalar prints only when a debugging
+   option asks for it.  Each macro below makes a call of an output function
+   call a function that writes to stdout only if
+   FJALAR_BINUTILS_PRINTING is true, and that always writes to any other
+   stream, such as stderr.  The functions are not guarded statements, so a
+   call evaluates its arguments whether or not it prints, and a side effect
+   in an argument, such as ++i, happens either way.
+
+   FJALAR_BINUTILS_PRINTING is an expression, such as fjalar_debug, that is
+   true while the file that includes this one should print.  fjalar.am
+   defines it for each such file.  my_libc.h defines putc and putchar as
+   macros that call fputc, so the fputc macro redirects them too.  */
+
+#ifndef FJALAR_BINUTILS_PRINTING
+#error "fjalar.am does not define FJALAR_BINUTILS_PRINTING for this file"
+#endif
+
+/* --fjalar-debug, which fjalar_include.h also declares.  elfcomm.c
+   includes no Fjalar header.  */
+extern Bool fjalar_debug;
+
+static __inline__ int fjalar_binutils_printf (Bool printing,
+                                              const char *format, ...)
+  ATTRIBUTE_PRINTF (2, 3);
+static __inline__ int
+fjalar_binutils_printf (Bool printing, const char *format, ...)
+{
+  va_list args;
+  int result;
+
+  if (!printing)
+    return 0;
+  va_start (args, format);
+  result = vprintf (format, args);
+  va_end (args);
+  return result;
+}
+
+static __inline__ int fjalar_binutils_fprintf (Bool printing, FILE *stream,
+                                               const char *format, ...)
+  ATTRIBUTE_PRINTF (3, 4);
+static __inline__ int
+fjalar_binutils_fprintf (Bool printing, FILE *stream, const char *format, ...)
+{
+  va_list args;
+  int result;
+
+  if (!printing && stream == stdout)
+    return 0;
+  va_start (args, format);
+  result = vfprintf (stream, format, args);
+  va_end (args);
+  return result;
+}
+
+static __inline__ int
+fjalar_binutils_fputc (Bool printing, int c, FILE *stream)
+{
+  if (!printing && stream == stdout)
+    return c;
+  return fputc (c, stream);
+}
+
+static __inline__ int
+fjalar_binutils_fputs (Bool printing, const char *s, FILE *stream)
+{
+  if (!printing && stream == stdout)
+    return 0;
+  return fputs (s, stream);
+}
+
+static __inline__ int
+fjalar_binutils_puts (Bool printing, const char *s)
+{
+  if (!printing)
+    return 0;
+  return puts (s);
+}
+
+#define printf(...) \
+  fjalar_binutils_printf (FJALAR_BINUTILS_PRINTING, __VA_ARGS__)
+#define fprintf(stream, ...) \
+  fjalar_binutils_fprintf (FJALAR_BINUTILS_PRINTING, stream, __VA_ARGS__)
+#define fputc(c, stream) \
+  fjalar_binutils_fputc (FJALAR_BINUTILS_PRINTING, c, stream)
+#define fputs(s, stream) \
+  fjalar_binutils_fputs (FJALAR_BINUTILS_PRINTING, s, stream)
+#define puts(s) fjalar_binutils_puts (FJALAR_BINUTILS_PRINTING, s)
+
 /* Warnings that only the copies of Binutils files trigger.  Fixing them
    would change the copies, and each change makes merging a newer version of
    Binutils harder.  fjalar.am disables -Wformat-signedness for them, because

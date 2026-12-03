@@ -271,12 +271,11 @@ small.
    tool can help, e.g.
    `git -C $FJALAR mergetool --tool=meld valgrind/fjalar/dwarf.c`.
    - Keep `#if 0 // This code is not needed for Fjalar.` blocks disabled;
-     new upstream code that only prints (e.g. new section dumpers) should go
-     inside such blocks or be guarded.
-   - Guard every new `printf`/`putchar` with `fjalar_debug` /
-     `fjalar_debug_dump` (or `FJALAR_DPRINTF`); hoist side-effecting
-     arguments (e.g. `read_uleb128`, `READ_ULEB`, `SAFE_BYTE_GET_AND_INC`)
-     out of guarded `printf`s.
+     new upstream code that only prints (e.g. new section dumpers) can go
+     inside such blocks.
+   - Do not guard a new `printf`, `putchar`, or other output call, and do
+     not hoist a side-effecting argument out of one; the shim `sysdep.h`
+     suppresses the output unless a debugging option asks for it.
    - Do not replace libc calls with `VG_(...)` equivalents or `assert`
      with `tl_assert`; the shim `sysdep.h` and `assert.h` do that.
    - Make sure Fjalar's hooks in `dwarf.c` and `readelf.c` still run on
@@ -317,8 +316,6 @@ small.
        `dwarf_section`, `separate_info`) and types (upstream replaced `dwarf_vma`
        by `uint64_t` before 2.47): update the Fjalar edits inside `dwarf.c`
        and `readelf.c` that use them (see "Current state").
-   - Review every new `if (fjalar_debug...)` guard for a side-effecting
-     expression left inside it.
    - Confirm that no conflict markers remain
      (`grep -rn '^\(<<<<<<<\|=======\|>>>>>>>\|||||||\)' $FJALAR/valgrind/fjalar`
      prints nothing), and mark each file as resolved with `git add`.
@@ -363,7 +360,8 @@ small.
    - `(set -o pipefail; ./test-kvasir.sh 2>&1 | tee kvasir-after.log)` —
      compare with `kvasir-before.log`; the tests must pass with no goal-file changes.
      Superfluous output in `.out` diffs, or in a Kvasir `.decls` or
-     `.dtrace` file, usually means an unguarded `printf`.
+     `.dtrace` file, usually means an output call that the shim `sysdep.h`
+     does not redirect, such as a call of `fwrite` or `VG_(printf)`.
    - The regression tests may not exercise the newer DWARF paths, so also
      run Kvasir on the four binaries of step 2, as step 2 does, but writing
      into `/tmp/$USER/binutils/decls-after/`.  Delete and recreate that
@@ -446,9 +444,10 @@ small.
   missing variables in Kvasir output.  `check-hook-counts.sh` (step 7)
   catches a lost or duplicated call, but not a call that a merge moved onto
   the wrong path, so the Kvasir regression tests are the essential check.
-- An unguarded side-effecting expression inside a guarded `printf` changes
-  parsing only when debugging is off.  Mitigation: review every new guard
-  (step 5).
+- New upstream code that writes to standard output with a function that
+  the shim `sysdep.h` does not redirect, such as `fwrite`, prints even when
+  debugging is off.  Mitigation: the Kvasir regression tests (step 6); add
+  a macro for the function to the shim.
 - Code for zstd, SFrame, or debuginfod could be compiled in.  Mitigation:
   the `nm` check (step 7).  A call into a system library that Fjalar does
   not link fails the link (step 6).

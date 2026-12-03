@@ -126,4 +126,32 @@ static __inline__ location_op_kind location_op_kind_of(enum dwarf_location_atom 
   return LOC_OP_UNSUPPORTED;
 }
 
+// True while process_debug_info in dwarf.c reads a section without
+// displaying it, that is, while its do_loc parameter is true.  For example,
+// load_debug_info calls process_debug_info that way.
+extern Bool fjalar_dwarf_loading;
+
+// True while dwarf.c should print its dump of the debugging information.
+// fjalar.am makes it dwarf.c's FJALAR_BINUTILS_PRINTING, which the shim
+// sysdep.h uses.
+#define FJALAR_DWARF_PRINTING (fjalar_debug_dump && !fjalar_dwarf_loading)
+
+static __inline__ Bool fjalar_dwarf_set_loading(Bool loading) {
+  Bool saved = fjalar_dwarf_loading;
+  fjalar_dwarf_loading = loading;
+  return saved;
+}
+
+static __inline__ void fjalar_dwarf_restore_loading(Bool *saved) {
+  fjalar_dwarf_loading = *saved;
+}
+
+// Set fjalar_dwarf_loading to LOADING until the enclosing block exits by
+// any path, such as a return statement, and then restore its previous
+// value.  Write it among the declarations at the start of a block.
+#define FJALAR_DWARF_SET_LOADING(loading)                         \
+  Bool fjalar_dwarf_saved_loading                                 \
+    __attribute__ ((cleanup (fjalar_dwarf_restore_loading)))      \
+    = fjalar_dwarf_set_loading(loading)
+
 #endif /* FJALAR_DWARF_H */

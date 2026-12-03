@@ -956,7 +956,7 @@ such as @file{/tmp/$USER/binutils/2.39-2.42/binutils-Fjalar.diff}.  It is a
 checklist for verifying that the merge kept each of Fjalar's changes.  A
 conflict shows Fjalar's side, but a merge can lose a change without
 reporting a conflict:  for example, if upstream moved or rewrote the code,
-the new copy lacks Fjalar's @code{#if 0} or @code{printf} guard.  For each
+the new copy lacks Fjalar's @code{#if 0} or hook.  For each
 hunk in the diff, find the corresponding code in the merged file and check
 that it still has Fjalar's change.
 
@@ -1155,78 +1155,35 @@ warning) or, if some header declares the function, the linker reports an
 the function to @file{sysdep.h}, or, if Valgrind has no equivalent, define
 the function in @file{my_libc.c}.
 
-The other major area of difficulty when doing the source merge
-is with the @code{printf} calls
-found in the source.  Remember that the original @command{readelf}
-is a tool to print out information about binary object files.
-Fjalar uses this code to disassemble the object files and harvest
-information needed for analysis of the user's program. Fjalar does
-not want to print out this information (unless a debugging
-option has been selected).  Thus, almost all the
-calls to @code{printf} or @code{putchar} need to be guarded by
-a test of one of the Fjalar debug options.  In particular,
-@code{fjalar_debug} for the output of debugging information
-and @code{fjalar_debug_dump} for the output of the contents of
-the binary file being processed.
+The original @command{readelf} is a tool that prints information about
+binary object files.  Fjalar uses its code to read the object files and
+harvest the information that its analysis of the user's program needs, and
+Fjalar prints that information only when a debugging option asks for it.
+Do not guard a @code{printf} or other output call in the copied files, and
+do not move a side-effecting argument out of one.  The shim
+@file{sysdep.h} defines @code{printf}, @code{fprintf}, @code{fputc} (which
+@code{putc} and @code{putchar} call), @code{fputs}, and @code{puts} as
+macros that call functions that write to standard output only while the
+file's @code{FJALAR_BINUTILS_PRINTING} is true.  @file{fjalar.am} defines
+it for each copied file:  @code{fjalar_debug} for @file{readelf.c} and
+@file{elfcomm.c}, and @code{FJALAR_DWARF_PRINTING} (defined in
+@file{fjalar_dwarf.h}) for @file{dwarf.c}, which is true if
+@code{fjalar_debug_dump} is true, except while @code{process_debug_info}
+reads a section without displaying it.  Because the macros call functions,
+a call evaluates its arguments whether or not it prints, so a side effect
+in an argument happens as in the original code.
 
-@need 2000
-Please note that these @code{if} guards on the @code{printf} statements
-lead to a
-subtle problem; if the operands of the @code{printf} call have
-side effects, then they must be removed from the @code{printf}
-and the value assigned to a temp.
+Fjalar's own debugging output in the copied files uses
+@code{FJALAR_DPRINTF}, which prints if @code{fjalar_debug} is true,
+regardless of @code{FJALAR_BINUTILS_PRINTING}.
 
-@noindent
-For example:
-@example
-printf ("DW_OP_bit_piece: ");
-printf (_("size: %s "),
-          dwarf_vmatoa ("u", read_uleb128 (data, &bytes_read, end)));
-data += bytes_read;
-@end example
-@noindent
-needs to be rewritten as:
-@example
-uconst_data = read_uleb128 (data, &bytes_read, end);
-if (fjalar_debug_dump)
-printf ("DW_OP_bit_piece: ");
-if (fjalar_debug_dump)
-printf (_("size: %s "),
-          dwarf_vmatoa ("u", uconst_data));
-data += bytes_read;
-@end example
-
-A couple of preprocessor short cuts have been used to help with the process.
-@example
-if (fjalar_debug) printf (<print data>);
-@end example
-@noindent
-may be replaced with:
-@example
-FJALAR_DPRINTF(<print data>);
-@end example
-@noindent
-This shortcut is used extensively in @file{readelf.c}.
-
-Within @file{dwarf.c} there is a large section of code
-(several thousand lines) that is delimited by the following:
-@example
-#define printf(...) do @{if(ok_to_print) printf(__VA_ARGS__);@} while (0)
-...
-#undef printf
-@end example
-@noindent
-This allows the @code{printf} statements within this section of code
-to be used without modification.
-
-TODO:  This trick could be applied elsewhere.  For instance,  
-the routine @code{display_loc_list} in @file{dwarf.c} could use the #define trick (for 3 output
-routines, not just @code{printf}).
-
-A missing @code{printf} guard should not be a big problem.  Typically, the
+If new code writes to standard output with a function that the shim
+@file{sysdep.h} does not redirect, such as @code{fwrite}, Fjalar prints
+that output even when no debugging option asks for it.  Typically, the
 Fjalar tool will operate as expected but contain superfluous information
 in its output.  This will likely be caught as a diff in a @file{.out}
-file when running the kvasir-tests regressions.
+file when running the kvasir-tests regressions.  Add a macro for the
+function to @file{sysdep.h}.
 
 To learn why upstream changed some code, consult the Binutils history.
 Its tags have the form @code{binutils-2_42}.  For example:
