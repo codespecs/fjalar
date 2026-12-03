@@ -164,7 +164,7 @@ Verification for every PR:
 3. **Compact hooks** (category 6).  Make each hook a single line that
    calls a helper defined in a Fjalar file, and keep the explanatory comments
    with the helper.  For example:
-   - The 4 `genputtable` blocks in `display_debug_lines_decoded` (3 of them
+   - The 4 `genputtable` blocks in `display_debug_lines_raw` (3 of them
      followed by a commented-out debug `printf`) become one call each, such
      as `fjalar_record_line_row (&state_machine_regs);`.
    - `if (ok_to_harvest) harvest_x (entry, ...);` becomes one line.
@@ -180,7 +180,7 @@ Verification for every PR:
    harvest, so it saves and restores the state.  Upstream's own code uses
    file-scope state this way.  This is the riskiest change in the plan; do
    it last, and only if the trial merge shows that these signatures and call
-   sites cause conflicts, or before Phase 4 re-enables any of the 7 calls
+   sites cause conflicts, or before Phase 4 re-enables any of the 8 calls
    under `#if 0`.
 
 ## Phase 4: `#if 0` blocks (evaluate by the trial-merge numbers)

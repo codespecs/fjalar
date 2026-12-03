@@ -78,8 +78,8 @@
 
 /* Output.  The copies of Binutils files print a dump of an ELF file's
    contents to standard output, which Fjalar prints only when a debugging
-   option asks for it.  Each macro below makes a call of an output function
-   call a function that writes to stdout only if
+   option asks for it.  Each macro below replaces a call of an output
+   function by a call of a function that writes to stdout only if
    FJALAR_BINUTILS_PRINTING is true, and that always writes to any other
    stream, such as stderr.  The functions are not guarded statements, so a
    call evaluates its arguments whether or not it prints, and a side effect
