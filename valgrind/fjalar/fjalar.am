@@ -99,21 +99,33 @@ endif
 # That also disables it for Fjalar's own code in readelf.c and dwarf.c,
 # until Phase 3 of plan-reduce-readelf-diffs.md (at the top of the
 # repository) moves that code out of them.
+# binutils-shim/sysdep.h prints the output of each of those files only
+# while the file's FJALAR_BINUTILS_PRINTING is true.
 # These are GNU make target-specific variables.  They append to the
 # per-program variable, not to CFLAGS, so that a CFLAGS given on the make
-# command line does not discard the option.  They add the option only if
-# configure found that the compiler supports -Wformat-signedness.
+# command line does not discard the options.  They add -Wno-format-signedness
+# only if configure found that the compiler supports -Wformat-signedness.
+FJALAR_BINUTILS_WARNING_CFLAGS = \
+	$(if $(FLAG_W_FORMAT_SIGNEDNESS),-Wno-format-signedness)
 fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-readelf.$(OBJEXT) \
-fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-dwarf.$(OBJEXT) \
 fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-elfcomm.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@_CFLAGS += \
-	$(if $(FLAG_W_FORMAT_SIGNEDNESS),-Wno-format-signedness)
+	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
+	-DFJALAR_BINUTILS_PRINTING=fjalar_debug
+fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-dwarf.$(OBJEXT): \
+	fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@_CFLAGS += \
+	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
+	-DFJALAR_BINUTILS_PRINTING=FJALAR_DWARF_PRINTING
 if VGCONF_HAVE_PLATFORM_SEC
 fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-readelf.$(OBJEXT) \
-fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-dwarf.$(OBJEXT) \
 fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-elfcomm.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@_CFLAGS += \
-	$(if $(FLAG_W_FORMAT_SIGNEDNESS),-Wno-format-signedness)
+	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
+	-DFJALAR_BINUTILS_PRINTING=fjalar_debug
+fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-dwarf.$(OBJEXT): \
+	fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@_CFLAGS += \
+	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
+	-DFJALAR_BINUTILS_PRINTING=FJALAR_DWARF_PRINTING
 endif
 
 

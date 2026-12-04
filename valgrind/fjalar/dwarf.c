@@ -130,9 +130,6 @@ unsigned int eh_addr_size;
 //   OK for typedata to harvest this data?
 #define DO_NOT_HARVEST    0
 #define OK_TO_HARVEST     1
-//   Are we displaying the DWARF debug information?
-#define DO_NOT_PRINT      0
-#define OK_TO_PRINT       1
 // Number of relevant entries to record in the dwarf_entry array
 unsigned long num_relevant_entries = 0;
 
@@ -621,13 +618,11 @@ process_extended_line_op (unsigned char * data,
 
   op_code = *data++;
 
-  if (fjalar_debug_dump)
   printf (_("  Extended opcode %d: "), op_code);
 
   switch (op_code)
     {
     case DW_LNE_end_sequence:
-      if (fjalar_debug_dump)
       printf (_("End of Sequence\n\n"));
       reset_state_machine (is_stmt);
       break;
@@ -642,7 +637,6 @@ process_extended_line_op (unsigned char * data,
 	}
       else
 	SAFE_BYTE_GET (adr, data, len - 1, end);
-      if (fjalar_debug_dump)
       printf (_("set Address to 0x%s\n"), dwarf_vmatoa ("x", adr));
       state_machine_regs.address = adr;
       state_machine_regs.view = 0;
@@ -650,13 +644,10 @@ process_extended_line_op (unsigned char * data,
       break;
 
     case DW_LNE_define_file:
-      if (fjalar_debug_dump) {
       printf (_("define new File Table entry\n"));
       printf (_("  Entry\tDir\tTime\tSize\tName\n"));
-      }
-      state_machine_regs.last_file_entry++;
-      if (fjalar_debug_dump)
-      printf ("   %u\t", state_machine_regs.last_file_entry);
+      printf ("   %d\t", ++state_machine_regs.last_file_entry);
+
       {
 	size_t l;
 
@@ -666,15 +657,11 @@ process_extended_line_op (unsigned char * data,
 	if (data < end)
 	  data++;
 	READ_ULEB (val, data, end);
-        if (fjalar_debug_dump)
 	printf ("%s\t", dwarf_vmatoa ("u", val));
 	READ_ULEB (val, data, end);
-        if (fjalar_debug_dump)
 	printf ("%s\t", dwarf_vmatoa ("u", val));
 	READ_ULEB (val, data, end);
-        if (fjalar_debug_dump)
 	printf ("%s\t", dwarf_vmatoa ("u", val));
-        if (fjalar_debug_dump)
 	printf ("%.*s\n\n", (int) l, name);
       }
 
@@ -684,7 +671,6 @@ process_extended_line_op (unsigned char * data,
 
     case DW_LNE_set_discriminator:
       READ_ULEB (val, data, end);
-      if (fjalar_debug_dump)
       printf (_("set Discriminator to %s\n"), dwarf_vmatoa ("u", val));
       break;
 
@@ -767,7 +753,6 @@ process_extended_line_op (unsigned char * data,
       {
 	unsigned int rlen = len - 1;
 
-	if (fjalar_debug_dump) {
 	if (op_code >= DW_LNE_lo_user
 	    /* The test against DW_LNW_hi_user is redundant due to
 	       the limited range of the unsigned char data type used
@@ -780,7 +765,6 @@ process_extended_line_op (unsigned char * data,
 	for (; rlen; rlen--)
 	  printf (" %02x", *data++);
 	printf ("]\n");
-	}
       }
       break;
     }
@@ -1341,12 +1325,10 @@ get_IDX_name (unsigned long idx)
 static unsigned char *
 display_block (unsigned char *data,
 	       dwarf_vma length,
-	       const unsigned char * const end, char delimiter,
-               char ok_to_print)
+	       const unsigned char * const end, char delimiter)
 {
   dwarf_vma maxlen;
 
-  if (ok_to_print)
   printf (_("%c%s byte block: "), delimiter, dwarf_vmatoa ("u", length));
   if (data > end)
     return (unsigned char *) end;
@@ -1355,18 +1337,10 @@ display_block (unsigned char *data,
   length = length > maxlen ? maxlen : length;
 
   while (length --)
-    {
-      // Fjalar change due to side effect in printf
-      unsigned long temp = (unsigned long) byte_get (data++, 1);
-      if (ok_to_print)
-        printf ("%lx ", temp);
-    }
+    printf ("%lx ", (unsigned long) byte_get (data++, 1));
 
   return data;
 }
-
-// a little preprocessor trick for Fjalar to reduce source line differences
-#define printf(...) do {if(ok_to_print) printf(__VA_ARGS__);} while (0)
 
 static int
 decode_location_expression (unsigned char * data,
@@ -1386,7 +1360,6 @@ decode_location_expression (unsigned char * data,
   dwarf_signed_vma svalue;
   unsigned char *end = data + length;
   int need_frame_base = 0;
-  int ok_to_print = fjalar_debug_dump && pass2;
 
   while (data < end)
     {
@@ -1797,7 +1770,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_implicit_value:
 	  printf ("DW_OP_implicit_value");
 	  READ_ULEB (uvalue, data, end);
-	  data = display_block (data, uvalue, end, ' ', ok_to_print);
+	  data = display_block (data, uvalue, end, ' ');
 	  break;
 
 	  /* GNU extensions.  */
@@ -1862,7 +1835,6 @@ decode_location_expression (unsigned char * data,
 					  cu_offset, section,
 					  0, 0, 0, 0))
 	    need_frame_base = 1;
-	  if (ok_to_print)
 	  putchar (')');
 	  data += uvalue;
 	  break;
@@ -1874,7 +1846,7 @@ decode_location_expression (unsigned char * data,
 					  : "DW_OP_GNU_const_type"),
 		  dwarf_vmatoa ("x", cu_offset + uvalue));
 	  SAFE_BYTE_GET_AND_INC (uvalue, data, 1, end);
-	  data = display_block (data, uvalue, end, ' ', ok_to_print);
+	  data = display_block (data, uvalue, end, ' ');
 	  break;
 	case DW_OP_regval_type:
 	case DW_OP_GNU_regval_type:
@@ -2433,8 +2405,7 @@ get_type_signedness (abbrev_entry *entry,
 		     dwarf_vma offset_size,
 		     int dwarf_version,
 		     bool *is_signed,
-		     unsigned int nesting,
-                     int ok_to_print)
+		     unsigned int nesting)
 {
   abbrev_attr *   attr;
 
@@ -2495,7 +2466,7 @@ get_type_signedness (abbrev_entry *entry,
 				 map ? section->start + map->end : end,
 				 map ? map->start : cu_offset,
 				 pointer_size, offset_size, dwarf_version,
-				 is_signed, nesting + 1, ok_to_print);
+				 is_signed, nesting + 1);
 	  }
 	  break;
 
@@ -2532,8 +2503,7 @@ static void
 read_and_print_leb128 (unsigned char *data,
 		       unsigned int *bytes_read,
 		       unsigned const char *end,
-		       bool is_signed,
-                       int ok_to_print)
+		       bool is_signed)
 {
   int status;
   dwarf_vma val = read_leb128 (data, end, is_signed, bytes_read, &status);
@@ -2547,8 +2517,7 @@ static void
 display_discr_list (unsigned long          form,
 		    dwarf_vma              uvalue,
 		    unsigned char *        data,
-		    int                    level,
-		    int                    ok_to_print)
+		    int                    level)
 {
   unsigned char *end = data;
 
@@ -2596,17 +2565,17 @@ display_discr_list (unsigned long          form,
 	{
 	case DW_DSC_label:
 	  printf ("label ");
-	  read_and_print_leb128 (data, & bytes_read, end, is_signed, ok_to_print);
+	  read_and_print_leb128 (data, & bytes_read, end, is_signed);
 	  data += bytes_read;
 	  break;
 
 	case DW_DSC_range:
 	  printf ("range ");
-	  read_and_print_leb128 (data, & bytes_read, end, is_signed, ok_to_print);
+	  read_and_print_leb128 (data, & bytes_read, end, is_signed);
 	  data += bytes_read;
 
 	  printf ("..");
-	  read_and_print_leb128 (data, & bytes_read, end, is_signed, ok_to_print);
+	  read_and_print_leb128 (data, & bytes_read, end, is_signed);
 	  data += bytes_read;
 	  break;
 
@@ -2671,7 +2640,6 @@ read_and_display_attr_value (unsigned long           attribute,
   unsigned char *block_start = NULL;
   unsigned char *orig_data = data;
 
-  int ok_to_print = fjalar_debug_dump && pass2;
   int ok_to_harvest = !ignore_die_entries && pass2
                       && entry_is_listening_for_attribute(entry, attribute);  // false if entry is null
 
@@ -2941,7 +2909,7 @@ read_and_display_attr_value (unsigned long           attribute,
 
 	  SAFE_BYTE_GET (op, block_start, sizeof (op), end);
 	  if (op != DW_OP_addrx)
-	    data = display_block (block_start, uvalue, end, delimiter, ok_to_print);
+	    data = display_block (block_start, uvalue, end, delimiter);
 	}
       break;
 
@@ -3401,7 +3369,7 @@ read_and_display_attr_value (unsigned long           attribute,
 				   map ? section->start + map->end : end,
 				   map ? map->start : cu_offset,
 				   pointer_size, offset_size, dwarf_version,
-				   & is_signed, 0, ok_to_print);
+				   & is_signed, 0);
 	    }
 	  level_type_signed[level] = is_signed;
 	}
@@ -3662,7 +3630,7 @@ read_and_display_attr_value (unsigned long           attribute,
 
     case DW_AT_discr_list:
       printf ("\t");
-      display_discr_list (form, uvalue, data, level, ok_to_print);
+      display_discr_list (form, uvalue, data, level);
       break;
 
     case DW_AT_frame_base:
@@ -3805,9 +3773,6 @@ read_and_display_attr_value (unsigned long           attribute,
   return data;
 }
 
-// end of Fjalar preprocessor trick
-#undef printf
-
 static unsigned char *
 read_and_display_attr (unsigned long           attribute,
 		       unsigned long           form,
@@ -3828,7 +3793,6 @@ read_and_display_attr (unsigned long           attribute,
                        char                    pass2)
 {
   if (!do_loc)
-   if (fjalar_debug_dump && pass2)
     printf ("   %-18s:", get_AT_name (attribute));
   data = read_and_display_attr_value (attribute, form, implicit_const,
 				      start, data, end,
@@ -3838,7 +3802,6 @@ read_and_display_attr (unsigned long           attribute,
 				      entry, pass2);
 
   if (!do_loc)
-   if (fjalar_debug_dump && pass2)
     printf ("\n");
   return data;
 }
@@ -3892,7 +3855,6 @@ load_debug_section_with_follow (enum dwarf_section_display_enum sec_enum,
 static void
 introduce (struct dwarf_section * section, bool raw)
 {
-  if (fjalar_debug_dump) {
   if (raw)
     {
       if (do_follow_links && section->filename)
@@ -3909,7 +3871,6 @@ introduce (struct dwarf_section * section, bool raw)
       else
 	printf (_("Contents of the %s section:\n\n"), section->name);
     }
-  }
 }
 
 /* Process the contents of a .debug_info section.
@@ -3937,6 +3898,7 @@ process_debug_info (struct dwarf_section * section,
   // used by Fjalar while setting up dwarf_entry_array
   unsigned long idx = 0;
   compile_unit* cur_comp_unit = NULL;
+  FJALAR_DWARF_SET_LOADING (do_loc);
 
   /* First scan the section to get the number of comp units.
      Length sanity checks are done here.  */
@@ -4244,7 +4206,6 @@ process_debug_info (struct dwarf_section * section,
 
       if (!do_loc && dwarf_start_die == 0)
 	{
-	  if (fjalar_debug_dump) {
 	  printf (_("  Compilation Unit @ offset 0x%s:\n"),
 		  dwarf_vmatoa ("x", cu_offset));
 	  printf (_("   Length:        0x%s (%s)\n"),
@@ -4291,7 +4252,6 @@ process_debug_info (struct dwarf_section * section,
 		      dwarf_vmatoa ("x", sizes [DW_SECT_STR_OFFSETS]));
 	    }
 	}
-    }
 
       tags = hdrptr;
       start = end_cu;
@@ -4378,7 +4338,6 @@ process_debug_info (struct dwarf_section * section,
 	      if (!do_loc && die_offset >= dwarf_start_die
 		  && (dwarf_cutoff_level == -1
 		      || level < dwarf_cutoff_level))
-	        if (fjalar_debug_dump)
 		printf (_(" <%d><%lx>: Abbrev Number: 0\n"),
 			level, die_offset);
 
@@ -4412,7 +4371,7 @@ process_debug_info (struct dwarf_section * section,
 
 	  if (!do_loc)
 	    {
-	      if ((dwarf_start_die != 0 && die_offset < dwarf_start_die) || (!fjalar_debug_dump))
+	      if (dwarf_start_die != 0 && die_offset < dwarf_start_die)
 		do_printing = 0;
 	      else
 		{
@@ -4453,6 +4412,7 @@ process_debug_info (struct dwarf_section * section,
 
 	  if (!do_loc && do_printing)
 	    printf (" (%s)\n", get_TAG_name (entry->tag));
+
 	  switch (entry->tag)
 	    {
 	    default:
@@ -4538,7 +4498,6 @@ process_debug_info (struct dwarf_section * section,
 	       attr = attr->next)
 	    {
 	      if (! do_loc && do_printing)
-		if (fjalar_debug_dump)
 		/* Show the offset from where the tag was extracted.  */
 		printf ("    <%lx>", (unsigned long)(tags - section_begin));
 	      tags = read_and_display_attr (attr->attribute,
@@ -4552,7 +4511,7 @@ process_debug_info (struct dwarf_section * section,
 					    offset_size,
 					    compunit.cu_version,
 					    debug_info_p,
-					    do_loc,  // Fjalar ignores do_printing flag
+					    do_loc || ! do_printing,
 					    section,
 					    this_set,
 					    level,
@@ -4621,7 +4580,6 @@ process_debug_info (struct dwarf_section * section,
   // end of Fjalar code
 
   if (!do_loc)
-    if (fjalar_debug_dump)
     printf ("\n");
 
   return true;
@@ -5033,8 +4991,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 						& end_of_sequence)) == NULL)
 	    return 0;
 
-	  if (fjalar_debug_dump) {
-
 	  printf (_("  Offset:                      0x%lx\n"), (long)(data - start));
 	  printf (_("  Length:                      %ld\n"), (long) linfo.li_length);
 	  printf (_("  DWARF Version:               %d\n"), linfo.li_version);
@@ -5051,7 +5007,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 	  printf (_("  Line Base:                   %d\n"), linfo.li_line_base);
 	  printf (_("  Line Range:                  %d\n"), linfo.li_line_range);
 	  printf (_("  Opcode Base:                 %d\n"), linfo.li_opcode_base);
-	  }
 
 	  /* PR 17512: file: 1665-6428-0.004.  */
 	  if (linfo.li_line_range == 0)
@@ -5072,7 +5027,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 	      return 0;
 	    }
 
-	  if (fjalar_debug_dump) {
 	  printf (_("\n Opcodes:\n"));
 
 	  for (i = 1; i < linfo.li_opcode_base; i++)
@@ -5080,7 +5034,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			      "  Opcode %d has %d args\n",
 			      standard_opcodes[i - 1]),
 		    i, standard_opcodes[i - 1]);
-	  }
 
 	  /* Display the contents of the Directory table.  */
 	  data = standard_opcodes + linfo.li_opcode_base - 1;
@@ -5099,20 +5052,16 @@ display_debug_lines_raw (struct dwarf_section *  section,
 	  else
 	    {
 	      if (*data == 0)
-                { if (fjalar_debug_dump)
 		printf (_("\n The Directory Table is empty.\n"));
-                }
 	      else
 		{
 		  unsigned int last_dir_entry = 0;
 
-		  if (fjalar_debug_dump)
 		  printf (_("\n The Directory Table (offset 0x%lx):\n"),
 			  (long)(data - start));
 
 		  while (data < end && *data != 0)
 		    {
-		      if (fjalar_debug_dump)
 		      printf ("  %d\t%.*s\n", ++last_dir_entry, (int) (end - data), data);
 		      // start of Fjalar code
 		      VG_(addToXA)(dir_table, &data);
@@ -5135,16 +5084,12 @@ display_debug_lines_raw (struct dwarf_section *  section,
 
 	      /* Display the contents of the File Name table.  */
 	      if (data >= end || *data == 0)
-		{if (fjalar_debug_dump)
 		printf (_("\n The File Name Table is empty.\n"));
-		}
 	      else
 		{
-		  if (fjalar_debug_dump) {
 		  printf (_("\n The File Name Table (offset 0x%lx):\n"),
 			  (long)(data - start));
 		  printf (_("  Entry\tDir\tTime\tSize\tName\n"));
-		  }
 
 		  while (data < end && *data != 0)
 		    {
@@ -5160,17 +5105,13 @@ display_debug_lines_raw (struct dwarf_section *  section,
                       unsigned int full_name_len = 0;
                       // end of Fjalar code
 
-                      // Fjalar change due to side effect in printf
-		      state_machine_regs.last_file_entry++;
-		      if (fjalar_debug_dump)
-		      printf ("  %u\t", state_machine_regs.last_file_entry);
+		      printf ("  %d\t", ++state_machine_regs.last_file_entry);
 		      file_name = (char*)data;  // fjalar code
 		      data += strnlen ((char *) data, end - data);
 		      if (data < end)
 			data++;
 
 		      READ_ULEB (dir_index, data, end);
-		      if (fjalar_debug_dump)
 		      printf ("%s\t", dwarf_vmatoa ("u", dir_index));
 
                       // start of Fjalar code
@@ -5192,12 +5133,9 @@ display_debug_lines_raw (struct dwarf_section *  section,
                       // end of FJalar code
 
 		      READ_ULEB (val, data, end);
-		      if (fjalar_debug_dump)
 		      printf ("%s\t", dwarf_vmatoa ("u", val));
 		      READ_ULEB (val, data, end);
-		      if (fjalar_debug_dump)
 		      printf ("%s\t", dwarf_vmatoa ("u", val));
-		      if (fjalar_debug_dump)
 		      printf ("%.*s\n", (int)(end - (unsigned char*)file_name), file_name);
 
 		      if (data >= end)
@@ -5214,19 +5152,15 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		data++;
 	    }
 
-	  if (fjalar_debug_dump)
 	  putchar ('\n');
 	  saved_linfo = linfo;
 	}
 
       /* Now display the statements.  */
       if (data >= end_of_sequence)
-        {if (fjalar_debug_dump)
 	printf (_(" No Line Number Statements.\n"));
-        }
       else
 	{
-          if (fjalar_debug_dump)
 	  printf (_(" Line Number Statements:\n"));
 
 	  while (data < end_of_sequence)
@@ -5235,7 +5169,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 	      dwarf_signed_vma adv;
 	      dwarf_vma uladv;
 
-              if (fjalar_debug_dump)
 	      printf ("  [0x%08lx]", (long)(data - start));
 
 	      op_code = *data++;
@@ -5250,7 +5183,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		      state_machine_regs.address += uladv;
 		      if (uladv)
 			state_machine_regs.view = 0;
-	              if (fjalar_debug_dump)
 		      printf (_("  Special opcode %d: "
 				"advance Address by %s to 0x%s%s"),
 			      op_code, dwarf_vmatoa ("u", uladv),
@@ -5271,7 +5203,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			% linfo.li_max_ops_per_insn;
 		      if (addrdelta)
 			state_machine_regs.view = 0;
-		      if (fjalar_debug_dump)
 		      printf (_("  Special opcode %d: "
 				"advance Address by %s to 0x%s[%d]%s"),
 			      op_code, dwarf_vmatoa ("u", uladv),
@@ -5290,15 +5221,12 @@ display_debug_lines_raw (struct dwarf_section *  section,
 
 		  adv = (op_code % linfo.li_line_range) + linfo.li_line_base;
 		  state_machine_regs.line += adv;
-
-		  if (fjalar_debug_dump) {
 		  printf (_(" and Line by %s to %d"),
 			  dwarf_vmatoa ("d", adv), state_machine_regs.line);
 		  if (verbose_view || state_machine_regs.view)
 		    printf (_(" (view %u)\n"), state_machine_regs.view);
 		  else
 		    putchar ('\n');
-		  }
 		  state_machine_regs.view++;
 		}
 	      else
@@ -5311,13 +5239,11 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		    break;
 
 		  case DW_LNS_copy:
-		    if (fjalar_debug_dump) {
 		    printf (_("  Copy"));
 		    if (verbose_view || state_machine_regs.view)
 		      printf (_(" (view %u)\n"), state_machine_regs.view);
 		    else
 		      putchar ('\n');
-                    }
 		    state_machine_regs.view++;
 		    
 		    // start of Fjalar code
@@ -5355,7 +5281,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			state_machine_regs.address += uladv;
 			if (uladv)
 			  state_machine_regs.view = 0;
-			if (fjalar_debug_dump)
 			printf (_("  Advance PC by %s to 0x%s%s\n"),
 				dwarf_vmatoa ("u", uladv),
 				dwarf_vmatoa ("x", state_machine_regs.address),
@@ -5375,7 +5300,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			  % linfo.li_max_ops_per_insn;
 			if (addrdelta)
 			  state_machine_regs.view = 0;
-			if (fjalar_debug_dump)
 			printf (_("  Advance PC by %s to 0x%s[%d]%s\n"),
 				dwarf_vmatoa ("u", uladv),
 				dwarf_vmatoa ("x", state_machine_regs.address),
@@ -5399,7 +5323,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		  case DW_LNS_advance_line:
 		    READ_SLEB (adv, data, end);
 		    state_machine_regs.line += adv;
-		    if (fjalar_debug_dump)
 		    printf (_("  Advance Line by %s to %d\n"),
 			    dwarf_vmatoa ("d", adv),
 			    state_machine_regs.line);
@@ -5407,7 +5330,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 
 		  case DW_LNS_set_file:
 		    READ_ULEB (uladv, data, end);
-		    if (fjalar_debug_dump)
 		    printf (_("  Set File Name to entry %s in the File Name Table\n"),
 			    dwarf_vmatoa ("u", uladv));
 		    state_machine_regs.file = uladv;
@@ -5415,7 +5337,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 
 		  case DW_LNS_set_column:
 		    READ_ULEB (uladv, data, end);
-		    if (fjalar_debug_dump)
 		    printf (_("  Set column to %s\n"),
 			    dwarf_vmatoa ("u", uladv));
 		    state_machine_regs.column = uladv;
@@ -5424,13 +5345,11 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		  case DW_LNS_negate_stmt:
 		    adv = state_machine_regs.is_stmt;
 		    adv = ! adv;
-		    if (fjalar_debug_dump)
 		    printf (_("  Set is_stmt to %s\n"), dwarf_vmatoa ("d", adv));
 		    state_machine_regs.is_stmt = adv;
 		    break;
 
 		  case DW_LNS_set_basic_block:
-		    if (fjalar_debug_dump)
 		    printf (_("  Set basic block\n"));
 		    state_machine_regs.basic_block = 1;
 		    break;
@@ -5443,7 +5362,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			state_machine_regs.address += uladv;
 			if (uladv)
 			  state_machine_regs.view = 0;
-			if (fjalar_debug_dump)
 			printf (_("  Advance PC by constant %s to 0x%s%s\n"),
 				dwarf_vmatoa ("u", uladv),
 				dwarf_vmatoa ("x", state_machine_regs.address),
@@ -5463,7 +5381,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			  % linfo.li_max_ops_per_insn;
 			if (addrdelta)
 			  state_machine_regs.view = 0;
-			if (fjalar_debug_dump)
 			printf (_("  Advance PC by constant %s to 0x%s[%d]%s\n"),
 				dwarf_vmatoa ("u", uladv),
 				dwarf_vmatoa ("x", state_machine_regs.address),
@@ -5486,7 +5403,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		    SAFE_BYTE_GET_AND_INC (uladv, data, 2, end);
 		    state_machine_regs.address += uladv;
 		    state_machine_regs.op_index = 0;
-		    if (fjalar_debug_dump)
 		    printf (_("  Advance PC by fixed size amount %s to 0x%s\n"),
 			    dwarf_vmatoa ("u", uladv),
 			    dwarf_vmatoa ("x", state_machine_regs.address));
@@ -5504,39 +5420,32 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		    break;
 
 		  case DW_LNS_set_prologue_end:
-		    if (fjalar_debug_dump)
 		    printf (_("  Set prologue_end to true\n"));
 		    break;
 
 		  case DW_LNS_set_epilogue_begin:
-		    if (fjalar_debug_dump)
 		    printf (_("  Set epilogue_begin to true\n"));
 		    break;
 
 		  case DW_LNS_set_isa:
 		    READ_ULEB (uladv, data, end);
-		    if (fjalar_debug_dump)
 		    printf (_("  Set ISA to %s\n"), dwarf_vmatoa ("u", uladv));
 		    break;
 
 		  default:
-		    if (fjalar_debug_dump)
 		    printf (_("  Unknown opcode %d with operands: "), op_code);
 
 		    if (standard_opcodes != NULL)
 		      for (i = standard_opcodes[op_code - 1]; i > 0 ; --i)
 			{
 			  READ_ULEB (uladv, data, end);
-			  if (fjalar_debug_dump)
 			  printf ("0x%s%s", dwarf_vmatoa ("x", uladv),
 				  i == 1 ? "" : ", ");
 			}
-		    if (fjalar_debug_dump)
 		    putchar ('\n');
 		    break;
 		  }
 	    }
-          if (fjalar_debug_dump)
 	  putchar ('\n');
           VG_(deleteXA)(dir_table);  // added for Fjalar
 	}
@@ -6392,8 +6301,6 @@ get_gdb_index_symbol_kind_name (gdb_index_symbol_kind kind)
 
 #endif // This code is not needed for Fjalar.
 
-// We only call this function if fjalar_debug_dump is true
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_pubnames_worker (struct dwarf_section *section,
 			       void *file ATTRIBUTE_UNUSED,
@@ -6530,8 +6437,6 @@ display_debug_pubnames_worker (struct dwarf_section *section,
   return 1;
 }
 
-// We only call this function if fjalar_debug_dump is true
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_pubnames (struct dwarf_section *section, void *file)
 {
@@ -6548,8 +6453,6 @@ display_debug_gnu_pubnames (struct dwarf_section *section, void *file)
 
 #endif // This code is not needed for Fjalar.
 
-// We only call this function if fjalar_debug_dump is true
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_macinfo (struct dwarf_section *section,
 		       void *file ATTRIBUTE_UNUSED)
@@ -7016,8 +6919,6 @@ display_debug_macro (struct dwarf_section *section,
 
 #endif // This code is not needed for Fjalar.
 
-// We only call this function if fjalar_debug_dump is true.
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_abbrev (struct dwarf_section *section,
 		      void *file ATTRIBUTE_UNUSED)
@@ -7186,10 +7087,8 @@ display_loc_list (struct dwarf_section *section,
 	  break;
 	}
 
-      if (fjalar_debug_dump) {
       printf ("    ");
       print_dwarf_vma (off, 4);
-      }
 
       SAFE_BYTE_GET_AND_INC (begin, start, pointer_size, section_end);
       SAFE_BYTE_GET_AND_INC (end, start, pointer_size, section_end);
@@ -7205,7 +7104,6 @@ display_loc_list (struct dwarf_section *section,
 	  if (! reloc_at (section, off)
 	      && ! reloc_at (section, off + pointer_size))
 	    {
-              if (fjalar_debug_dump)
 	      printf (_("<End of list>\n"));
 	      break;
 	    }
@@ -7219,11 +7117,9 @@ display_loc_list (struct dwarf_section *section,
 	  // start of Fjalar code
 	  base_address_is_tombstone = (end == TOMBSTONE_ADDRESS);
 	  // end of Fjalar code
-	  if (fjalar_debug_dump) {
 	  print_dwarf_vma (begin, pointer_size);
 	  print_dwarf_vma (end, pointer_size);
 	  printf (_("(base address)\n"));
-	  }
 	  continue;
 	}
 
@@ -7232,16 +7128,13 @@ display_loc_list (struct dwarf_section *section,
 	  off = offset + (vstart - *start_ptr);
 
 	  READ_ULEB (vbegin, vstart, section_end);
-	  if (fjalar_debug_dump)
 	  print_dwarf_view (vbegin, pointer_size, 1);
 
 	  READ_ULEB (vend, vstart, section_end);
-	  if (fjalar_debug_dump) {
 	  print_dwarf_view (vend, pointer_size, 1);
 
 	  printf (_("views at %8.8lx for:\n    %*s "),
 		  (unsigned long) off, 8, "");
-	  }
 	}
 
       if (2 > (size_t) (section_end - start))
@@ -7260,10 +7153,8 @@ display_loc_list (struct dwarf_section *section,
 	  break;
 	}
 
-      if (fjalar_debug_dump) {
       print_dwarf_vma (begin + base_address, pointer_size);
       print_dwarf_vma (end + base_address, pointer_size);
-      }
 
       // start of Fjalar code
       location_list* ll = VG_(calloc)("dwarf.c: display_loc_list", sizeof(location_list), 1);
@@ -7272,7 +7163,6 @@ display_loc_list (struct dwarf_section *section,
       ll->end = end + base_address;
       // end of Fjalar code
 
-      if (fjalar_debug_dump)
       putchar ('(');
       need_frame_base = decode_location_expression (start,
 						    pointer_size,
@@ -7281,7 +7171,6 @@ display_loc_list (struct dwarf_section *section,
 						    length,
 						    cu_offset, section,
                                                     PASS_2, OK_TO_HARVEST, 0, ll);
-      if (fjalar_debug_dump) {
       putchar (')');
 
       if (need_frame_base && !has_frame_base)
@@ -7293,7 +7182,6 @@ display_loc_list (struct dwarf_section *section,
 	fputs (_(" (start > end)"), stdout);
 
       putchar ('\n');
-      }
 
       // start of Fjalar code
       // A tombstone base address means that this entry describes code that
@@ -7758,10 +7646,8 @@ display_debug_loc (struct dwarf_section *section, void *file)
       return 1;
   }
 
-  if (fjalar_debug_dump) {
       printf (_("Contents of the .debug_loc section:\n\n"));
       printf (_("    Offset   Begin    End      Expression\n"));
-  }
 
   for (i = 0; i < num_debug_info_entries; i++) {
       unsigned long base_address = debug_information [i].base_address;
@@ -7801,7 +7687,6 @@ display_debug_loc (struct dwarf_section *section, void *file)
       VG_(free) (loc_offsets);
   }
 
-  if (fjalar_debug_dump)
       putchar ('\n');
   return 1;
 }
@@ -8294,8 +8179,6 @@ display_debug_loc (struct dwarf_section *section, void *file)
 
 #endif // The original version of display_debug_loc
 
-// We only call this function if fjalar_debug_dump is true
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_str (struct dwarf_section *section,
 		   void *file ATTRIBUTE_UNUSED)
@@ -8379,8 +8262,6 @@ display_trace_info (struct dwarf_section *section, void *file)
 
 #endif // This code is not needed for Fjalar.
 
-// We only call this function if fjalar_debug_dump is true
-// Hence, we do not need to modify or guard the print statements.
 static int
 display_debug_aranges (struct dwarf_section *section,
 		       void *file ATTRIBUTE_UNUSED)
@@ -9659,33 +9540,25 @@ frame_display_row (Frame_Chunk *fc, int *need_col_headers, unsigned int *max_reg
     {
       *need_col_headers = 0;
 
-      if (fjalar_debug_dump)
       printf ("%-*s CFA      ", (int)(eh_addr_size * 2), "   LOC");
 
       for (r = 0; r < *max_regs; r++)
 	if (fc->col_type[r] != DW_CFA_unreferenced)
 	  {
 	    if (r == fc->ra)
-	     {
-              if (fjalar_debug_dump)
 	      printf ("ra    ");
-             }
 	    else
-	     if (fjalar_debug_dump)
 	      printf ("%-5s ", regname (r, 1));
 	  }
 
-      if (fjalar_debug_dump)
       printf ("\n");
     }
 
-  if (fjalar_debug_dump)
   print_dwarf_vma (fc->pc_begin, eh_addr_size);
   if (fc->cfa_exp)
     strcpy (tmp, "exp");
   else
     sprintf (tmp, "%s%+d", regname (fc->cfa_reg, 1), (int) fc->cfa_offset);
-  if (fjalar_debug_dump)
   printf ("%-8s ", tmp);
 
   for (r = 0; r < fc->ncols; r++)
@@ -9719,11 +9592,9 @@ frame_display_row (Frame_Chunk *fc, int *need_col_headers, unsigned int *max_reg
 	      strcpy (tmp, "n/a");
 	      break;
 	    }
-	  if (fjalar_debug_dump)
 	  printf ("%-5s ", tmp);
 	}
     }
-  if (fjalar_debug_dump)
   printf ("\n");
 }
 
@@ -9952,7 +9823,6 @@ display_debug_frames (struct dwarf_section *section,
 
       if (length == 0)
 	{
-	  if (fjalar_debug_dump)
 	  printf ("\n%08lx ZERO terminator\n\n",
 		    (unsigned long)(saved_start - section_start));
 	  /* Skip any zero terminators that directly follow.
@@ -10008,21 +9878,17 @@ display_debug_frames (struct dwarf_section *section,
 	  if (fc->fde_encoding)
 	    encoded_ptr_size = size_of_encoded_value (fc->fde_encoding);
 
-          if (fjalar_debug_dump) {
 	  printf ("\n%08lx ", (unsigned long) (saved_start - section_start));
 	  print_dwarf_vma (length, fc->ptr_size);
 	  print_dwarf_vma (cie_id, offset_size);
-          }
 
 	  if (do_debug_frames_interp)
 	    {
-	      if (fjalar_debug_dump)
 	      printf ("CIE \"%s\" cf=%d df=%d ra=%d\n", fc->augmentation,
 		      fc->code_factor, fc->data_factor, fc->ra);
 	    }
 	  else
 	    {
-	      if (fjalar_debug_dump) {
 	      printf ("CIE\n");
 	      printf ("  Version:               %d\n", version);
 	      printf ("  Augmentation:          \"%s\"\n", fc->augmentation);
@@ -10039,7 +9905,6 @@ display_debug_frames (struct dwarf_section *section,
 		display_augmentation_data (augmentation_data, augmentation_data_len);
 
 	      putchar ('\n');
-	      }
 	    }
 	}
       else
@@ -10212,33 +10077,24 @@ display_debug_frames (struct dwarf_section *section,
 	      start += augmentation_data_len;
 	    }
 
-          if (fjalar_debug_dump) {
 	  printf (")\n");
 	  printf ("\n%08lx %s %s FDE ",
 		  (unsigned long)(saved_start - section_start),
 		  dwarf_vmatoa_1 (NULL, length, fc->ptr_size),
 		  dwarf_vmatoa_1 (NULL, cie_id, offset_size));
-          }
 
-	  if (cie->chunk_start) {
-            if (fjalar_debug_dump)
+	  if (cie->chunk_start)
 	    printf ("cie=%08lx",
 		    (unsigned long) (cie->chunk_start - section_start));
-	  } else {
+	  else
 	    /* Ideally translate "invalid " to 8 chars, trailing space
 	       is optional.  */
-            if (fjalar_debug_dump)
 	    printf (_("cie=invalid "));
-          }
 
-          if (fjalar_debug_dump)
 	  printf (" pc=");
-
 	  if (fc->segment_size)
-	   if (fjalar_debug_dump)
 	    printf ("%04lx:", segment_selector);
 
-          if (fjalar_debug_dump) {
 	  printf ("%s..%s\n",
 		  dwarf_vmatoa_1 (NULL, fc->pc_begin, fc->ptr_size),
 		  dwarf_vmatoa_1 (NULL, fc->pc_begin + fc->pc_range, fc->ptr_size));
@@ -10248,7 +10104,6 @@ display_debug_frames (struct dwarf_section *section,
 	      display_augmentation_data (augmentation_data, augmentation_data_len);
 	      putchar ('\n');
 	    }
-	  }
 	}
 
       /* At this point, fc is the current chunk, cie (if any) is set, and
@@ -10434,7 +10289,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_advance_loc: %d to %s\n",
 			opa * fc->code_factor,
 			dwarf_vmatoa_1 (NULL,
@@ -10448,7 +10302,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (opa >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_offset: %s%s at cfa%+ld\n",
 			reg_prefix, regname (opa, 0),
 			(long int)(roffs * fc->data_factor));
@@ -10463,7 +10316,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (opa >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-		if (fjalar_debug_dump)
 		printf ("  DW_CFA_restore: %s%s\n",
 			reg_prefix, regname (opa, 0));
 	      if (*reg_prefix != '\0')
@@ -10488,7 +10340,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-        if (fjalar_debug_dump)
 		printf ("  DW_CFA_set_loc: %s\n",
 			dwarf_vmatoa_1 (NULL, vma, fc->ptr_size));
 	      fc->pc_begin = vma;
@@ -10499,7 +10350,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-	 if (fjalar_debug_dump)
 		printf ("  DW_CFA_advance_loc1: %ld to %s\n",
 			(unsigned long) (ofs * fc->code_factor),
 			dwarf_vmatoa_1 (NULL,
@@ -10513,7 +10363,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-	 if (fjalar_debug_dump)
 		printf ("  DW_CFA_advance_loc2: %ld to %s\n",
 			(unsigned long) (ofs * fc->code_factor),
 			dwarf_vmatoa_1 (NULL,
@@ -10527,7 +10376,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_advance_loc4: %ld to %s\n",
 			(unsigned long) (ofs * fc->code_factor),
 			dwarf_vmatoa_1 (NULL,
@@ -10542,7 +10390,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_offset_extended: %s%s at cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
 			(long int)(roffs * fc->data_factor));
@@ -10559,7 +10406,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_val_offset: %s%s is cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
 			(long int)(roffs * fc->data_factor));
@@ -10575,7 +10421,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_restore_extended: %s%s\n",
 			reg_prefix, regname (reg, 0));
 	      if (*reg_prefix != '\0')
@@ -10599,7 +10444,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_undefined: %s%s\n",
 			reg_prefix, regname (reg, 0));
 	      if (*reg_prefix == '\0')
@@ -10614,7 +10458,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_same_value: %s%s\n",
 			reg_prefix, regname (reg, 0));
 	      if (*reg_prefix == '\0')
@@ -10631,11 +10474,9 @@ display_debug_frames (struct dwarf_section *section,
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		{
-		  if (fjalar_debug_dump) {
 		  printf ("  DW_CFA_register: %s%s in ",
 			  reg_prefix, regname (reg, 0));
 		  puts (regname (roffs, 0));
-		  }
 		}
 	      if (*reg_prefix == '\0')
 		{
@@ -10646,7 +10487,6 @@ display_debug_frames (struct dwarf_section *section,
 
 	    case DW_CFA_remember_state:
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_remember_state\n");
 	      rs = (Frame_Chunk *) xmalloc (sizeof (Frame_Chunk));
 	      rs->cfa_offset = fc->cfa_offset;
@@ -10665,7 +10505,6 @@ display_debug_frames (struct dwarf_section *section,
 
 	    case DW_CFA_restore_state:
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_restore_state\n");
 	      rs = remembered_state;
 	      if (rs)
@@ -10689,7 +10528,6 @@ display_debug_frames (struct dwarf_section *section,
 		  free (rs);
 		}
 	      else if (do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("Mismatched DW_CFA_restore_state\n");
 	      break;
 
@@ -10698,7 +10536,6 @@ display_debug_frames (struct dwarf_section *section,
 	      READ_ULEB (fc->cfa_offset, start, block_end);
 	      fc->cfa_exp = 0;
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_def_cfa: %s ofs %d\n",
 			regname (fc->cfa_reg, 0), (int) fc->cfa_offset);
 	      break;
@@ -10707,7 +10544,6 @@ display_debug_frames (struct dwarf_section *section,
 	      READ_ULEB (fc->cfa_reg, start, block_end);
 	      fc->cfa_exp = 0;
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_def_cfa_register: %s\n",
 			regname (fc->cfa_reg, 0));
 	      break;
@@ -10715,13 +10551,11 @@ display_debug_frames (struct dwarf_section *section,
 	    case DW_CFA_def_cfa_offset:
 	      READ_ULEB (fc->cfa_offset, start, block_end);
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_def_cfa_offset: %d\n", (int) fc->cfa_offset);
 	      break;
 
 	    case DW_CFA_nop:
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_nop\n");
 	      break;
 
@@ -10734,12 +10568,10 @@ display_debug_frames (struct dwarf_section *section,
 		}
 	      if (! do_debug_frames_interp)
 		{
-		  if (fjalar_debug_dump)
 		  printf ("  DW_CFA_def_cfa_expression (");
 		  decode_location_expression (start, eh_addr_size, 0, -1,
 					      ul, 0, section,
                                               PASS_2, DO_NOT_HARVEST, 0, 0);
-		  if (fjalar_debug_dump)
 		  printf (")\n");
 		}
 	      fc->cfa_exp = 1;
@@ -10760,13 +10592,11 @@ display_debug_frames (struct dwarf_section *section,
 		}
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		{
-		  if (fjalar_debug_dump)
 		  printf ("  DW_CFA_expression: %s%s (",
 			  reg_prefix, regname (reg, 0));
 		  decode_location_expression (start, eh_addr_size, 0, -1,
 					      ul, 0, section,
                                               PASS_2, DO_NOT_HARVEST, 0, 0);
-		  if (fjalar_debug_dump)
 		  printf (")\n");
 		}
 	      if (*reg_prefix == '\0')
@@ -10786,13 +10616,11 @@ display_debug_frames (struct dwarf_section *section,
 		}
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		{
-		  if (fjalar_debug_dump)
 		  printf ("  DW_CFA_val_expression: %s%s (",
 			  reg_prefix, regname (reg, 0));
 		  decode_location_expression (start, eh_addr_size, 0, -1,
 					      ul, 0, section,
                                               PASS_2, DO_NOT_HARVEST, 0, 0);
-		  if (fjalar_debug_dump)
 		  printf (")\n");
 		}
 	      if (*reg_prefix == '\0')
@@ -10806,7 +10634,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_offset_extended_sf: %s%s at cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
 			(long)(l * fc->data_factor));
@@ -10823,7 +10650,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_val_offset_sf: %s%s is cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
 			(long)(l * fc->data_factor));
@@ -10841,7 +10667,6 @@ display_debug_frames (struct dwarf_section *section,
 	      fc->cfa_offset = l;
 	      fc->cfa_exp = 0;
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_def_cfa_sf: %s ofs %ld\n",
 			regname (fc->cfa_reg, 0), (long) l);
 	      break;
@@ -10851,7 +10676,6 @@ display_debug_frames (struct dwarf_section *section,
 	      l *= fc->data_factor;
 	      fc->cfa_offset = l;
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_def_cfa_offset_sf: %ld\n", (long) l);
 	      break;
 
@@ -10860,7 +10684,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (do_debug_frames_interp)
 		frame_display_row (fc, &need_col_headers, &max_regs);
 	      else
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_MIPS_advance_loc8: %ld to %s\n",
 			(unsigned long) (ofs * fc->code_factor),
 			dwarf_vmatoa_1 (NULL,
@@ -10871,14 +10694,12 @@ display_debug_frames (struct dwarf_section *section,
 
 	    case DW_CFA_GNU_window_save:
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  %s\n", DW_CFA_GNU_window_save_name[is_aarch64]);
 	      break;
 
 	    case DW_CFA_GNU_args_size:
 	      READ_ULEB (ul, start, block_end);
 	      if (! do_debug_frames_interp)
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_GNU_args_size: %ld\n", ul);
 	      break;
 
@@ -10889,7 +10710,6 @@ display_debug_frames (struct dwarf_section *section,
 	      if (reg >= fc->ncols)
 		reg_prefix = bad_reg;
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
-	       if (fjalar_debug_dump)
 		printf ("  DW_CFA_GNU_negative_offset_extended: %s%s at cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
 			(long)(l * fc->data_factor));
@@ -10902,10 +10722,7 @@ display_debug_frames (struct dwarf_section *section,
 
 	    default:
 	      if (op >= DW_CFA_lo_user && op <= DW_CFA_hi_user)
-	      {
-		if (fjalar_debug_dump)
 		printf (_("  DW_CFA_??? (User defined call frame op: %#x)\n"), op);
-	      }
 	      else
 		warn (_("Unsupported or unknown Dwarf Call Frame Instruction number: %#x\n"), op);
 	      start = block_end;
@@ -10931,7 +10748,6 @@ display_debug_frames (struct dwarf_section *section,
       eh_addr_size = saved_eh_addr_size;
     }
 
-  if (fjalar_debug_dump)
   printf ("\n");
 
   while (remembered_state != NULL)

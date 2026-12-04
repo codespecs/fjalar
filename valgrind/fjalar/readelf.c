@@ -725,7 +725,7 @@ print_symbol (signed int width, const char * symbol)
 
       if (ISPRINT (c))
 	{
-	  FJALAR_DPRINTF ("%c", c);
+	  putchar (c);
 	  width_remaining --;
 	  num_printed ++;
 	}
@@ -738,7 +738,7 @@ print_symbol (signed int width, const char * symbol)
 	  if (width_remaining < 2)
 	    break;
 
-	  FJALAR_DPRINTF ("^%c", c + 0x40);
+	  printf ("^%c", c + 0x40);
 	  width_remaining -= 2;
 	  num_printed += 2;
 	}
@@ -746,7 +746,7 @@ print_symbol (signed int width, const char * symbol)
 	{
 	  if (width_remaining < 5)
 	    break;
-	  FJALAR_DPRINTF ("<DEL>");
+	  printf ("<DEL>");
 	  width_remaining -= 5;
 	  num_printed += 5;
 	}
@@ -882,7 +882,7 @@ print_symbol (signed int width, const char * symbol)
 	  wchar_t w;
 #endif
 	  /* Let printf do the hard work of displaying multibyte characters.  */
-	  FJALAR_DPRINTF ("%.1s", symbol - 1);
+	  printf ("%.1s", symbol - 1);
 	  width_remaining --;
 	  num_printed ++;
 
@@ -905,7 +905,7 @@ print_symbol (signed int width, const char * symbol)
   if (extra_padding && num_printed < width)
     {
       /* Fill in the remaining spaces.  */
-      FJALAR_DPRINTF ("%-*s", width - num_printed, " ");
+      printf ("%-*s", width - num_printed, " ");
       num_printed = width;
     }
 
@@ -1581,16 +1581,16 @@ dump_relocations (Filedata *          filedata,
       if (rel_type == reltype_rela)
 	{
 	  if (do_wide)
-	    FJALAR_DPRINTF (_(" Offset     Info    Type                Sym. Value  Symbol's Name + Addend\n"));
+	    printf (_(" Offset     Info    Type                Sym. Value  Symbol's Name + Addend\n"));
 	  else
-	    FJALAR_DPRINTF (_(" Offset     Info    Type            Sym.Value  Sym. Name + Addend\n"));
+	    printf (_(" Offset     Info    Type            Sym.Value  Sym. Name + Addend\n"));
 	}
       else
 	{
 	  if (do_wide)
-	    FJALAR_DPRINTF (_(" Offset     Info    Type                Sym. Value  Symbol's Name\n"));
+	    printf (_(" Offset     Info    Type                Sym. Value  Symbol's Name\n"));
 	  else
-	    FJALAR_DPRINTF (_(" Offset     Info    Type            Sym.Value  Sym. Name\n"));
+	    printf (_(" Offset     Info    Type            Sym.Value  Sym. Name\n"));
 	}
     }
   else
@@ -1598,16 +1598,16 @@ dump_relocations (Filedata *          filedata,
       if (rel_type == reltype_rela)
 	{
 	  if (do_wide)
-	    FJALAR_DPRINTF (_("    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend\n"));
+	    printf (_("    Offset             Info             Type               Symbol's Value  Symbol's Name + Addend\n"));
 	  else
-	    FJALAR_DPRINTF (_("  Offset          Info           Type           Sym. Value    Sym. Name + Addend\n"));
+	    printf (_("  Offset          Info           Type           Sym. Value    Sym. Name + Addend\n"));
 	}
       else
 	{
 	  if (do_wide)
-	    FJALAR_DPRINTF (_("    Offset             Info             Type               Symbol's Value  Symbol's Name\n"));
+	    printf (_("    Offset             Info             Type               Symbol's Value  Symbol's Name\n"));
 	  else
-	    FJALAR_DPRINTF (_("  Offset          Info           Type           Sym. Value    Sym. Name\n"));
+	    printf (_("  Offset          Info           Type           Sym. Value    Sym. Name\n"));
 	}
     }
 
@@ -1627,13 +1627,13 @@ dump_relocations (Filedata *          filedata,
 
       if (is_32bit_elf)
 	{
-	  FJALAR_DPRINTF ("%8.8lx  %8.8lx ",
+	  printf ("%8.8lx  %8.8lx ",
 		  (unsigned long) offset & 0xffffffff,
 		  (unsigned long) inf & 0xffffffff);
 	}
       else
 	{
-	  FJALAR_DPRINTF (do_wide
+	  printf (do_wide
 		  ? "%16.16" BFD_VMA_FMT "x  %16.16" BFD_VMA_FMT "x "
 		  : "%12.12" BFD_VMA_FMT "x  %12.12" BFD_VMA_FMT "x ",
 		  offset, inf);
@@ -1981,9 +1981,9 @@ dump_relocations (Filedata *          filedata,
 	}
 
       if (rtype == NULL)
-	FJALAR_DPRINTF (_("unrecognized: %-7lx"), (unsigned long) type & 0xffffffff);
+	printf (_("unrecognized: %-7lx"), (unsigned long) type & 0xffffffff);
       else
-	FJALAR_DPRINTF (do_wide ? "%-22s" : "%-17.17s", rtype);
+	printf (do_wide ? "%-22s" : "%-17.17s", rtype);
 
       if (filedata->file_header.e_machine == EM_ALPHA
 	  && rtype != NULL
@@ -2003,11 +2003,11 @@ dump_relocations (Filedata *          filedata,
 	    }
 
 	  if (rtype)
-	    FJALAR_DPRINTF (" (%s)", rtype);
+	    printf (" (%s)", rtype);
 	  else
 	    {
 	      putchar (' ');
-	      FJALAR_DPRINTF (_("<unknown addend: %lx>"),
+	      printf (_("<unknown addend: %lx>"),
 		      (unsigned long) rels[i].r_addend);
 	      res = false;
 	    }
@@ -2037,7 +2037,7 @@ dump_relocations (Filedata *          filedata,
 					     &sym_info,
 					     &vna_other);
 
-	      FJALAR_DPRINTF (" ");
+	      printf (" ");
 
 	      if (ELF_ST_TYPE (psym->st_info) == STT_GNU_IFUNC)
 		{
@@ -2066,13 +2066,13 @@ dump_relocations (Filedata *          filedata,
 		  if (version_string)
 		    printf (sym_info == symbol_public ? "@@%s" : "@%s",
 			    version_string);
-		  FJALAR_DPRINTF ("()%-*s", (int)(len <= width ? (width + 1) - len : 1), " ");
+		  printf ("()%-*s", len <= width ? (width + 1) - len : 1, " ");
 		}
 	      else
 		{
 		  print_vma (psym->st_value, LONG_HEX);
 
-		  FJALAR_DPRINTF (is_32bit_elf ? "   " : " ");
+		  printf (is_32bit_elf ? "   " : " ");
 		}
 
 	      if (psym->st_name == 0)
@@ -2121,7 +2121,7 @@ dump_relocations (Filedata *          filedata,
 		  print_symbol (22, sec_name);
 		}
 	      else if (strtab == NULL)
-		FJALAR_DPRINTF (_("<string table index: %3lu>"), psym->st_name);
+		printf (_("<string table index: %3ld>"), psym->st_name);
 	      else if (psym->st_name >= strtablen)
 		{
 		  FJALAR_DPRINTF (_("<corrupt string table index: %3lu>"),
@@ -2132,7 +2132,7 @@ dump_relocations (Filedata *          filedata,
 		{
 		  print_symbol (22, strtab + psym->st_name);
 		  if (version_string)
-		    FJALAR_DPRINTF (sym_info == symbol_public ? "@@%s" : "@%s",
+		    printf (sym_info == symbol_public ? "@@%s" : "@%s",
 			    version_string);
 		}
 
@@ -2141,9 +2141,9 @@ dump_relocations (Filedata *          filedata,
 		  bfd_vma off = rels[i].r_addend;
 
 		  if ((bfd_signed_vma) off < 0)
-		    FJALAR_DPRINTF (" - %" BFD_VMA_FMT "x", - off);
+		    printf (" - %" BFD_VMA_FMT "x", - off);
 		  else
-		    FJALAR_DPRINTF (" + %" BFD_VMA_FMT "x", off);
+		    printf (" + %" BFD_VMA_FMT "x", off);
 		}
 	    }
 	}
@@ -2151,19 +2151,19 @@ dump_relocations (Filedata *          filedata,
 	{
 	  bfd_vma off = rels[i].r_addend;
 
-	  FJALAR_DPRINTF ("%*c", is_32bit_elf ? 12 : 20, ' ');
+	  printf ("%*c", is_32bit_elf ? 12 : 20, ' ');
 	  if ((bfd_signed_vma) off < 0)
-	    FJALAR_DPRINTF ("-%" BFD_VMA_FMT "x", - off);
+	    printf ("-%" BFD_VMA_FMT "x", - off);
 	  else
-	    FJALAR_DPRINTF ("%" BFD_VMA_FMT "x", off);
+	    printf ("%" BFD_VMA_FMT "x", off);
 	}
 
       if (filedata->file_header.e_machine == EM_SPARCV9
 	  && rtype != NULL
 	  && streq (rtype, "R_SPARC_OLO10"))
-	FJALAR_DPRINTF (" + %lx", (unsigned long) ELF64_R_TYPE_DATA (inf));
+	printf (" + %lx", (unsigned long) ELF64_R_TYPE_DATA (inf));
 
-      FJALAR_DPRINTF ("%c", '\n');
+      putchar ('\n');
 
 #ifdef BFD64
       if (! is_32bit_elf && filedata->file_header.e_machine == EM_MIPS)
@@ -2173,21 +2173,21 @@ dump_relocations (Filedata *          filedata,
 	  const char * rtype2 = elf_mips_reloc_type (type2);
 	  const char * rtype3 = elf_mips_reloc_type (type3);
 
-	  FJALAR_DPRINTF ("                    Type2: ");
+	  printf ("                    Type2: ");
 
 	  if (rtype2 == NULL)
-	    FJALAR_DPRINTF (_("unrecognized: %-7lx"),
+	    printf (_("unrecognized: %-7lx"),
 		    (unsigned long) type2 & 0xffffffff);
 	  else
-	    FJALAR_DPRINTF ("%-17.17s", rtype2);
+	    printf ("%-17.17s", rtype2);
 
-	  FJALAR_DPRINTF ("\n                    Type3: ");
+	  printf ("\n                    Type3: ");
 
 	  if (rtype3 == NULL)
-	    FJALAR_DPRINTF (_("unrecognized: %-7lx"),
+	    printf (_("unrecognized: %-7lx"),
 		    (unsigned long) type3 & 0xffffffff);
 	  else
-	    FJALAR_DPRINTF ("%-17.17s", rtype3);
+	    printf ("%-17.17s", rtype3);
 
 	  putchar ('\n');
 	}
@@ -7180,7 +7180,7 @@ process_section_headers (Filedata * filedata)
 	  return false;
 	}
       else if (do_sections)
-	FJALAR_DPRINTF (_("\nThere are no sections in this file.\n"));
+	printf (_("\nThere are no sections in this file.\n"));
 
       return true;
     }
@@ -7188,9 +7188,9 @@ process_section_headers (Filedata * filedata)
   if (do_sections && !do_header)
     {
       if (filedata->is_separate && process_links)
-	FJALAR_DPRINTF (_("In linked file '%s': "), filedata->file_name);
+	printf (_("In linked file '%s': "), filedata->file_name);
       if (! filedata->is_separate || process_links)
-        FJALAR_DPRINTF (ngettext ("There is %u section header, "
+	printf (ngettext ("There is %d section header, "
 			  "starting at offset 0x%lx:\n",
 			  "There are %d section headers, "
 			  "starting at offset 0x%lx:\n",
@@ -8465,11 +8465,11 @@ process_relocs (Filedata * filedata)
 	  if (rel_size)
 	    {
 	      if (filedata->is_separate)
-		FJALAR_DPRINTF
+		printf
 		  (_("\nIn linked file '%s' section '%s' at offset 0x%lx contains %ld bytes:\n"),
 		   filedata->file_name, name, rel_offset, rel_size);
 	      else
-                FJALAR_DPRINTF
+		printf
 		  (_("\n'%s' relocation section at offset 0x%lx contains %ld bytes:\n"),
 		   name, rel_offset, rel_size);
 
@@ -8491,10 +8491,10 @@ process_relocs (Filedata * filedata)
       if (! has_dynamic_reloc)
 	{
 	  if (filedata->is_separate)
-	    FJALAR_DPRINTF (_("\nThere are no dynamic relocations in linked file '%s'.\n"),
+	    printf (_("\nThere are no dynamic relocations in linked file '%s'.\n"),
 		    filedata->file_name);
 	  else
-	    FJALAR_DPRINTF (_("\nThere are no dynamic relocations in this file.\n"));
+	    printf (_("\nThere are no dynamic relocations in this file.\n"));
 	}
     }
   else
@@ -8521,18 +8521,18 @@ process_relocs (Filedata * filedata)
 	      unsigned long num_rela;
 
 	      if (filedata->is_separate)
-		FJALAR_DPRINTF (_("\nIn linked file '%s' relocation section "),
+		printf (_("\nIn linked file '%s' relocation section "),
 			filedata->file_name);
 	      else
-                FJALAR_DPRINTF (_("\nRelocation section "));
+		printf (_("\nRelocation section "));
 
 	      if (filedata->string_table == NULL)
-		FJALAR_DPRINTF ("%u", section->sh_name);
+		printf ("%d", section->sh_name);
 	      else
-		FJALAR_DPRINTF ("'%s'", printable_section_name (filedata, section));
+		printf ("'%s'", printable_section_name (filedata, section));
 
 	      num_rela = rel_size / section->sh_entsize;
-	      FJALAR_DPRINTF (ngettext (" at offset 0x%lx contains %lu entry:\n",
+	      printf (ngettext (" at offset 0x%lx contains %lu entry:\n",
 				" at offset 0x%lx contains %lu entries:\n",
 				num_rela),
 		      rel_offset, num_rela);
@@ -8581,11 +8581,11 @@ process_relocs (Filedata * filedata)
 	      if (filedata->dynamic_info[dynamic_relocations [i].size])
 		{
 		  if (filedata->is_separate)
-		    FJALAR_DPRINTF (_("\nThere are no static relocations in linked file '%s'."),
+		    printf (_("\nThere are no static relocations in linked file '%s'."),
 			    filedata->file_name);
 		  else
-                    FJALAR_DPRINTF (_("\nThere are no static relocations in this file."));
-		  FJALAR_DPRINTF (_("\nTo see the dynamic relocations add --use-dynamic to the command line.\n"));
+		    printf (_("\nThere are no static relocations in this file."));
+		  printf (_("\nTo see the dynamic relocations add --use-dynamic to the command line.\n"));
 
 		  break;
 		}
@@ -8593,10 +8593,10 @@ process_relocs (Filedata * filedata)
 	  if (i == ARRAY_SIZE (dynamic_relocations))
 	    {
 	      if (filedata->is_separate)
-		FJALAR_DPRINTF (_("\nThere are no relocations in linked file '%s'.\n"),
+		printf (_("\nThere are no relocations in linked file '%s'.\n"),
 			filedata->file_name);
 	      else
-	        FJALAR_DPRINTF (_("\nThere are no relocations in this file.\n"));
+		printf (_("\nThere are no relocations in this file.\n"));
 	    }
 	}
     }
@@ -13302,7 +13302,6 @@ print_dynamic_symbol (Filedata *filedata, unsigned long si,
 
 // END FJALAR CODE
 
-  if (fjalar_debug) {
   printf ("%6ld: ", si);
   print_vma (psym->st_value, LONG_HEX);
   putchar (' ');
@@ -13325,7 +13324,6 @@ print_dynamic_symbol (Filedata *filedata, unsigned long si,
 	printf (" [%s] ", get_symbol_other (filedata, psym->st_other ^ vis));
     }
   printf (" %4s ", get_symbol_index_type (filedata, psym->st_shndx));
-  }  // added for FJALAR
 
   if (ELF_ST_TYPE (psym->st_info) == STT_SECTION
       && psym->st_shndx < filedata->file_header.e_shnum
@@ -13371,15 +13369,13 @@ print_dynamic_symbol (Filedata *filedata, unsigned long si,
   if (version_string)
     {
       if (sym_info == symbol_undefined)
-	FJALAR_DPRINTF ("@%s (%d)", version_string, vna_other);
+	printf ("@%s (%d)", version_string, vna_other);
       else
-	FJALAR_DPRINTF (sym_info == symbol_hidden ? "@%s" : "@@%s",
+	printf (sym_info == symbol_hidden ? "@%s" : "@@%s",
 		version_string);
     }
 
-  if (fjalar_debug) {
   putchar ('\n');
-  }
 
   if (ELF_ST_BIND (psym->st_info) == STB_LOCAL
       && section != NULL
@@ -13748,7 +13744,7 @@ process_symbol_table (Filedata * filedata)
 
 	  if (section->sh_entsize == 0)
 	    {
-	      FJALAR_DPRINTF (_("\nSymbol table '%s' has a sh_entsize of zero!\n"),
+	      printf (_("\nSymbol table '%s' has a sh_entsize of zero!\n"),
 		      printable_section_name (filedata, section));
 	      continue;
 	    }
@@ -13756,23 +13752,23 @@ process_symbol_table (Filedata * filedata)
 	  num_syms = section->sh_size / section->sh_entsize;
 
 	  if (filedata->is_separate)
-	    FJALAR_DPRINTF (ngettext ("\nIn linked file '%s' symbol section '%s' contains %lu entry:\n",
+	    printf (ngettext ("\nIn linked file '%s' symbol section '%s' contains %lu entry:\n",
 			      "\nIn linked file '%s' symbol section '%s' contains %lu entries:\n",
 			      num_syms),
 		    filedata->file_name,
 		    printable_section_name (filedata, section),
 		    num_syms);
 	  else
-            FJALAR_DPRINTF (ngettext ("\nSymbol table '%s' contains %lu entry:\n",
+	    printf (ngettext ("\nSymbol table '%s' contains %lu entry:\n",
 			      "\nSymbol table '%s' contains %lu entries:\n",
 			      num_syms),
 		    printable_section_name (filedata, section),
 		    num_syms);
 
 	  if (is_32bit_elf)
-	    FJALAR_DPRINTF (_("   Num:    Value  Size Type    Bind   Vis      Ndx Name\n"));
+	    printf (_("   Num:    Value  Size Type    Bind   Vis      Ndx Name\n"));
 	  else
-	    FJALAR_DPRINTF (_("   Num:    Value          Size Type    Bind   Vis      Ndx Name\n"));
+	    printf (_("   Num:    Value          Size Type    Bind   Vis      Ndx Name\n"));
 
 	  symtab = get_elf_symbols (filedata, section, & num_syms);
 	  if (symtab == NULL)
@@ -13805,7 +13801,7 @@ process_symbol_table (Filedata * filedata)
 	}
     }
   else if (do_syms)
-    FJALAR_DPRINTF
+    printf
       (_("\nDynamic symbol information is not available for displaying symbols.\n"));
 
   if (do_histogram && filedata->buckets != NULL)
@@ -13819,7 +13815,7 @@ process_symbol_table (Filedata * filedata)
       unsigned long nsyms = 0;
       char *visited;
 
-      FJALAR_DPRINTF (ngettext ("\nHistogram for bucket list length "
+      printf (ngettext ("\nHistogram for bucket list length "
 			"(total of %lu bucket):\n",
 			"\nHistogram for bucket list length "
 			"(total of %lu buckets):\n",
@@ -13836,7 +13832,7 @@ process_symbol_table (Filedata * filedata)
       visited = xcmalloc (filedata->nchains, 1);
       memset (visited, 0, filedata->nchains);
 
-      FJALAR_DPRINTF (_(" Length  Number     %% of total  Coverage\n"));
+      printf (_(" Length  Number     %% of total  Coverage\n"));
       for (hn = 0; hn < filedata->nbuckets; ++hn)
 	{
 	  for (si = filedata->buckets[hn]; si > 0; si = filedata->chains[si])
@@ -14003,14 +13999,14 @@ process_syminfo (Filedata * filedata)
     return false;
 
   if (filedata->is_separate)
-    FJALAR_DPRINTF (ngettext ("\nIn linked file '%s: the dynamic info segment at offset 0x%lx contains %u entry:\n",
+    printf (ngettext ("\nIn linked file '%s: the dynamic info segment at offset 0x%lx contains %d entry:\n",
 		      "\nIn linked file '%s: the dynamic info segment at offset 0x%lx contains %d entries:\n",
 		      filedata->dynamic_syminfo_nent),
 	    filedata->file_name,
 	    filedata->dynamic_syminfo_offset,
 	    filedata->dynamic_syminfo_nent);
   else
-    FJALAR_DPRINTF (ngettext ("\nDynamic info segment at offset 0x%lx "
+    printf (ngettext ("\nDynamic info segment at offset 0x%lx "
 		      "contains %d entry:\n",
 		      "\nDynamic info segment at offset 0x%lx "
 		      "contains %d entries:\n",
@@ -14018,19 +14014,19 @@ process_syminfo (Filedata * filedata)
 	    filedata->dynamic_syminfo_offset,
 	    filedata->dynamic_syminfo_nent);
 
-  FJALAR_DPRINTF (_(" Num: Name                           BoundTo     Flags\n"));
+  printf (_(" Num: Name                           BoundTo     Flags\n"));
   for (i = 0; i < filedata->dynamic_syminfo_nent; ++i)
     {
       unsigned short int flags = filedata->dynamic_syminfo[i].si_flags;
 
-      FJALAR_DPRINTF ("%4u: ", i);
+      printf ("%4d: ", i);
       if (i >= filedata->num_dynamic_syms)
-	FJALAR_DPRINTF (_("<corrupt index>"));
+	printf (_("<corrupt index>"));
       else if (valid_dynamic_name (filedata, filedata->dynamic_symbols[i].st_name))
 	print_symbol (30, get_dynamic_name (filedata,
 					    filedata->dynamic_symbols[i].st_name));
       else
-	FJALAR_DPRINTF (_("<corrupt: %19lu>"), filedata->dynamic_symbols[i].st_name);
+	printf (_("<corrupt: %19ld>"), filedata->dynamic_symbols[i].st_name);
       putchar (' ');
 
       switch (filedata->dynamic_syminfo[i].si_boundto)
@@ -14052,18 +14048,18 @@ process_syminfo (Filedata * filedata)
 	      putchar (' ' );
 	    }
 	  else
-	    FJALAR_DPRINTF ("%-10d ", filedata->dynamic_syminfo[i].si_boundto);
+	    printf ("%-10d ", filedata->dynamic_syminfo[i].si_boundto);
 	  break;
 	}
 
       if (flags & SYMINFO_FLG_DIRECT)
-	FJALAR_DPRINTF (" DIRECT");
+	printf (" DIRECT");
       if (flags & SYMINFO_FLG_PASSTHRU)
-	FJALAR_DPRINTF (" PASSTHRU");
+	printf (" PASSTHRU");
       if (flags & SYMINFO_FLG_COPY)
-	FJALAR_DPRINTF (" COPY");
+	printf (" COPY");
       if (flags & SYMINFO_FLG_LAZYLOAD)
-	FJALAR_DPRINTF (" LAZYLOAD");
+	printf (" LAZYLOAD");
 
       puts ("");
     }
