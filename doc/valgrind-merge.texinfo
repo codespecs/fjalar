@@ -1107,9 +1107,9 @@ includes the copied file of the same base name.  Code after the
 @code{#include} in a wrapper is in the same translation unit as the copied
 file, so it can call the copied file's @code{static} functions.  A merge
 never conflicts with code in a wrapper, so put new Fjalar code there rather
-than in a copied file wherever it can go there.  For example, a function
-that other Fjalar files call, such as @code{process_elf_binary_data}, is
-defined in a wrapper, and so is an extern function, such as
+than in a copied file wherever it can go there.  For example, a wrapper
+defines each function that other Fjalar files call, such as
+@code{process_elf_binary_data}, and each extern function, such as
 @code{dwarf_tag_name}, that gives other Fjalar files access to a
 @code{static} function of a copied file.  Do not remove @code{static}
 from a function of a copied file.
@@ -1187,7 +1187,10 @@ reads a section without displaying it.  Because the macros call functions,
 a call evaluates its arguments whether or not it prints, so a side effect
 in an argument happens as in the original code.
 
-Fjalar's own debugging output in the copied files uses
+The shim applies to the code in a wrapper too, because that code is in
+the same translation unit as the copied file.  So a @code{printf} in a
+wrapper prints only while @code{FJALAR_BINUTILS_PRINTING} is true.
+Fjalar's own debugging output, in a copied file or in a wrapper, uses
 @code{FJALAR_DPRINTF}, which prints if @code{fjalar_debug} is true,
 regardless of @code{FJALAR_BINUTILS_PRINTING}.
 

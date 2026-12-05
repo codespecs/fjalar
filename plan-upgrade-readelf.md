@@ -75,15 +75,17 @@ new ones than to fix them.)
   just don't clobber them while resolving conflicts.  The complete checklist
   is the Fjalar-vs-pristine-2.39 diff created in step 3; that includes older
   edits and the edits made during the Valgrind 3.23 merge (`f15d19e3`, #72).
-- Land the open PRs that change the Binutils-derived files before starting
-  this upgrade, so that their changes are part of the Fjalar copy being
-  merged into (and of the Fjalar-vs-2.39 diffs) rather than conflicting
-  with the upgrade later.  To list them:
+- Land the open PRs that change the Binutils-derived files or their
+  wrappers before starting this upgrade, so that their changes are part of
+  the Fjalar copy being merged into (and of the Fjalar-vs-2.39 diffs)
+  rather than conflicting with the upgrade later.  A change to a wrapper
+  never conflicts, but it can depend on a `static` function or a structure
+  of the copied file that the upgrade changes.  To list them:
 
   ```sh
   gh pr list -R codespecs/fjalar --limit 1000 --json number,files --jq \
     '.[] | select((.files | length) >= 100
-                  or any(.files[]; .path | test("^valgrind/fjalar/(readelf\\.c|dwarf\\.[ch]|elfcomm\\.[ch]|bucomm\\.h|demanguse\\.h|include/|libiberty/)")))
+                  or any(.files[]; .path | test("^valgrind/fjalar/(readelf\\.c|dwarf\\.[ch]|elfcomm\\.[ch]|(readelf|dwarf|elfcomm)_wrapper\\.c|bucomm\\.h|demanguse\\.h|include/|libiberty/)")))
          | .number'
   ```
 

@@ -42,10 +42,6 @@
 // For VG_(arena_free), to release the demanglers' results.
 #include "fjalar_core_decls.h"
 
-// Defined in dwarf.c and declared in bucomm.h, which typedata.c cannot
-// include
-void *xcalloc (size_t, size_t);
-
 // Most of the following information is taken from "DWARF Debugging
 // Information Format Version 4". Published by the DWARF Debugging
 // Information Format Committee and may be found at http://www.dwarfstd.org.

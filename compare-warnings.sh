@@ -26,8 +26,9 @@ set -o pipefail
 # the pattern at the start of the line excludes fjalar_dwarf.c and Valgrind
 # core's m_debuginfo/readelf.c.  Every file in include/ and libiberty/ comes
 # from Binutils.  A new Binutils-derived file at the top level of
-# valgrind/fjalar must be added here, and a wrapper that includes it, such
-# as readelf_wrapper.c, must be added to valgrind/fjalar/fjalar.am.
+# valgrind/fjalar must be added here.  A new Binutils-derived .c file also
+# needs a wrapper that includes it, such as readelf_wrapper.c, in
+# valgrind/fjalar/fjalar.am.
 BINUTILS_FILES_RE='(readelf|dwarf|elfcomm|bucomm|demanguse)\.[ch]|include/[^:]*|libiberty/[^:]*'
 
 files_re='[^:]+'
