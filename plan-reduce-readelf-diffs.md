@@ -8,17 +8,15 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-03, after PR 6:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-05, after PR 7:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     181 |   883 |     127 |        56 |
-| `readelf.c` |      75 |   494 |      13 |        17 |
+| `dwarf.c`   |     176 |   801 |     123 |        55 |
+| `readelf.c` |      70 |   233 |      10 |        14 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| `dwarf.h`   |       1 |     3 |       0 |         1 |
-| `bucomm.h`  |       1 |     2 |       0 |         1 |
-| total       |     263 |  1403 |     140 |        75 |
+| total       |     251 |  1055 |     133 |        69 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -36,24 +34,16 @@ decreasing order of how cheaply they can be eliminated.
    real fixes (such as `%*s` -> `%.*s` in the `DW_MACINFO_*` output, which
    fixes an upstream bug that 2.47 still has), the `entry` -> `ab_entry`
    rename, and explanatory comment blocks.  The rename avoids shadowing
-   Fjalar's `entry` parameter (category 6), and the comment blocks remain
+   Fjalar's `entry` parameter (category 4), and the comment blocks remain
    until Phase 3 moves them.
-2. **Visibility changes**: `static` removed from functions that Fjalar calls
-   (`slurp_rela_relocs`, `get_32bit_elf_symbols`, `get_TAG_name`, the
-   `init_dwarf_regnames_*` functions, ...), plus forward declarations to
-   avoid `-Wmissing-prototypes`.
-3. **Duplicated infrastructure**: `xmalloc`/`xcalloc`/`xrealloc` defined in
-   `dwarf.c`, with the `PTR` definition that only they use, and an
-   `xcalloc` declaration added to `bucomm.h`.
-4. **Fjalar code appended to or replacing upstream code**:
-   `fjalar_process_file` (about 200 lines at the end of `readelf.c`), a
-   rewritten `display_debug_loc` with the original under `#if 0`, and a
-   replaced loop in `process_section_contents`.
-5. **`#if 0` blocks**: 36 in `readelf.c` and 31 in `dwarf.c`, for code that
+2. **Fjalar code replacing upstream code**: a rewritten `display_debug_loc`
+   with the original under `#if 0`, and a replaced loop in
+   `process_section_contents`.
+3. **`#if 0` blocks**: 35 in `readelf.c` and 31 in `dwarf.c`, for code that
    Fjalar does not need, that targets other architectures, or that is
    guarded by a `do_*` flag that Fjalar never sets.  `elfcomm.c` and
    `elfcomm.h` each have one, around the archive code.
-6. **Harvesting hooks and semantic changes**: calls into `typedata.c` and
+4. **Harvesting hooks and semantic changes**: calls into `typedata.c` and
    friends; the `entry`/`pass2`/`ok_to_harvest`/`ll` parameters threaded
    through `decode_location_expression`, `read_and_display_attr_value`, and
    `read_and_display_attr`; DWARF 5 restrictions; location-list and
@@ -119,49 +109,30 @@ Verification for every PR:
 
 ## Phase 3: move Fjalar code out of vendored files (medium risk, high payoff)
 
-1. **Wrapper translation units.**  Compile `fjalar_readelf.c`, which
-   `#include`s `readelf.c`, instead of compiling `readelf.c` directly; do the
-   same for `dwarf.c` and `elfcomm.c`.  Edit `FJALAR_SOURCES_COMMON` in
-   `fjalar.am` (not `Makefile.am`, which is regenerated).  Also move the
-   per-object settings in `fjalar.am` (`-Wno-format-signedness` and
-   `-DFJALAR_BINUTILS_PRINTING`) from the vendored files' object
-   files to the wrappers' object files, such as `fjalar_readelf.o`; they
-   then apply to the Fjalar code in each wrapper too.  (A
-   `#pragma GCC diagnostic ignored "-Wformat-signedness"` has no effect, so
-   that flag cannot move into a header.)  Code before the `#include`
-   (declarations, helpers) and after it (definitions that need the file's
-   statics) lives in a Fjalar-owned file.  Then:
-   - Restore `static` on every function (category 2).  Code in the wrapper
-     is in the same translation unit as the vendored file, so it can call
-     the `static` functions and set the `static` variables directly.  Only a
-     function that another Fjalar file (such as `typedata.c` or
-     `fjalar_main.c`) calls needs an extern accessor, which the wrapper
-     defines after the `#include`.  This also removes the forward
-     declarations that exist only for `-Wmissing-prototypes`, and the
-     `dwarf.h` declarations of `init_dwarf_regnames_i386` and friends.
-   - Disable `-Wunused-function` for the vendored files, as the shim
-     `sysdep.h` disables `-Wunused-variable`.  A function that is `static`
-     again and whose only callers are under `#if 0` is otherwise reported as
-     unused, and so is each upstream function that step 2 leaves unused.
-   - Move `fjalar_process_file` and the other appended Fjalar code to the
-     wrapper.
-   - Move `xmalloc`/`xcalloc`/`xrealloc` to the wrapper or to `my_libc.c`,
-     with `void *` instead of `PTR`, and remove the `PTR` definition from
-     `dwarf.c`.  Remove the `xcalloc` declaration added to `bucomm.h` if it
-     is then unneeded.
-2. **Replaced functions** (category 4).  Give Fjalar's versions their own
+PR 7 made Fjalar compile each vendored file, such as `readelf.c`, by
+compiling a wrapper, such as `readelf_wrapper.c`, that `#include`s it.  Code
+after the `#include` is in the same translation unit as the vendored file,
+so it can call the file's `static` functions.  PR 7 moved
+`fjalar_process_file`, `process_elf_binary_data`, and `dwarf_reg_name` to
+the wrappers, moved `xmalloc` and its relatives to `my_libc.c`, and restored
+`static` on every function.  The remaining steps:
+
+1. **Replaced functions** (category 2).  Give Fjalar's versions their own
    names, in the wrapper, and leave the upstream versions unchanged and
    unused, instead of under a large `#if 0`:
    - Fjalar's `display_debug_loc`: change only the `debug_displays` table
      entries that refer to it.
    - `process_section_contents`, whose loop Fjalar replaced: its only
-     compiled caller is `fjalar_process_file` (the calls in
-     `process_object` are under `#if 0`), which step 1 moves to the
-     wrapper.  So a copy of the whole function under a Fjalar name, in the
-     wrapper, needs no edit to a vendored line.  Upstream changes to the
-     function then do not reach Fjalar's copy; check the upstream version
-     for changes at each upgrade.
-3. **Compact hooks** (category 6).  Make each hook a single line that
+     compiled caller is `fjalar_process_file` in `readelf_wrapper.c` (the
+     calls in `process_object` are under `#if 0`).  So a copy of the whole
+     function under a Fjalar name, in the wrapper, needs no edit to a
+     vendored line.  Upstream changes to the function then do not reach
+     Fjalar's copy; check the upstream version for changes at each upgrade.
+
+   Each upstream version is then reported as unused, so disable
+   `-Wunused-function` for the vendored files, as the shim `sysdep.h`
+   disables `-Wunused-variable`.
+2. **Compact hooks** (category 4).  Make each hook a single line that
    calls a helper defined in a Fjalar file, and keep the explanatory comments
    with the helper.  For example:
    - The 4 `genputtable` blocks in `display_debug_lines_raw` (3 of them
@@ -170,7 +141,7 @@ Verification for every PR:
    - `if (ok_to_harvest) harvest_x (entry, ...);` becomes one line.
    Never edit an upstream line to add a hook; put the hook on its own line.
    Update `check-hook-counts.sh` to count the new helper calls.
-4. **Parameter threading** (category 6).  Consider replacing the `entry`,
+3. **Parameter threading** (category 4).  Consider replacing the `entry`,
    `pass2`, `ok_to_harvest`, and `ll` parameters, which change the signatures
    of 3 functions and 10 compiled call sites, with file-scope state that
    `process_debug_info` and `display_loc_list` set.  4 of the call sites
@@ -226,22 +197,23 @@ Phase 3 first.
 "Hints to modifying dwarf.c and readelf.c" in `doc/valgrind-merge.texinfo`
 and `plan-upgrade-readelf.md` already say not to edit a vendored file to fix
 a warning, not to replace a libc call, and not to guard an output call.
-After Phase 3, add the remaining conventions to those hints and to the
-comment at the top of the shim `sysdep.h`:
+The hints also say to put new Fjalar code in a wrapper rather than in a
+vendored file, and not to remove `static` from a function of a vendored
+file.  After Phase 3, add the remaining conventions to those hints and to
+the comment at the top of the shim `sysdep.h`:
 
-- Put Fjalar logic in the wrapper or in a Fjalar file; a hook in a vendored
-  file is a single line that calls a helper.
+- A hook in a vendored file is a single line that calls a helper in the
+  wrapper or in a Fjalar file.
 - Prefer leaving upstream code compiled-but-unused to disabling it.
 
 ## Order and expected payoff
 
 | PR | Content                             | Risk   | Estimate | Actual |
 | -- | ----------------------------------- | ------ | -------: | -----: |
-| 7  | Wrapper translation units           | medium |      330 |        |
 | 8  | Replaced functions, compact hooks   | medium |      200 |        |
 | 9  | `#if 0` blocks, parameter threading | higher |        ? |        |
 
-PRs 1 through 6 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 7 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line
@@ -255,3 +227,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | ------------------- | ------: | ----: | ------: | --------: |
 | master (`0434ef50`) |     494 |  1688 |     237 |       157 |
 | PR 6                |     263 |  1403 |     140 |        75 |
+| PR 7                |     251 |  1055 |     133 |        69 |

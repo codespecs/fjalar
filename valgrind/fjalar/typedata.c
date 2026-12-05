@@ -2830,7 +2830,7 @@ void print_dwarf_entry(dwarf_entry* e, char simplified)
       return;
     }
 
-  FJALAR_DPRINTF("ID:0x%lx, LVL:%d, SIB_ID:0x%lx, TAG:%s, comp_gen: %d\n", e->ID, e->level, e->sibling_ID, get_TAG_name(e->tag_name), e->compiler_generated);
+  FJALAR_DPRINTF("ID:0x%lx, LVL:%d, SIB_ID:0x%lx, TAG:%s, comp_gen: %d\n", e->ID, e->level, e->sibling_ID, dwarf_tag_name(e->tag_name), e->compiler_generated);
 
   switch(e->tag_name)
     {

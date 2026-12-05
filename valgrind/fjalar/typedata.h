@@ -537,9 +537,11 @@ unsigned int relrodata_section_size;
 
 // Function declarations
 
-// From readelf.c
-const char *get_TAG_name(unsigned long tag);
+// From readelf_wrapper.c
 bool process_elf_binary_data(const HChar* filename);
+
+// From dwarf_wrapper.c
+const char *dwarf_tag_name(unsigned long tag);
 
 // From typedata.c
 char tag_is_array_subrange_type(unsigned long tag);

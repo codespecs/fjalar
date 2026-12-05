@@ -42,16 +42,22 @@ new ones than to fix them.)
 - Fjalar does not run `readelf`; it compiles a modified copy of the
   `readelf` sources and uses the `harvest_*` hooks in `dwarf.c` to collect
   DWARF information.  Binutils-derived files in `valgrind/fjalar/`:
-  - `readelf.c` (~23.4k lines, 39 `#if 0` regions), `dwarf.c` (~13.4k, 31
-    `#if 0` regions), `dwarf.h`, `elfcomm.c/h`, `bucomm.h`, `demanguse.h`
+  - `readelf.c` (~23.1k lines, 35 `#if 0` regions), `dwarf.c` (~13.0k, 31
+    `#if 0` regions), `dwarf.h`, `elfcomm.c/h`, `bucomm.h`, `demanguse.h`.
+    Fjalar compiles `readelf.c`, `dwarf.c`, and `elfcomm.c` by compiling
+    `readelf_wrapper.c`, `dwarf_wrapper.c`, and `elfcomm_wrapper.c`, each of
+    which includes one of them, followed by Fjalar code that can use the
+    file's `static` functions.
   - `include/` (`dwarf2.def`, `dwarf2.h`, `demangle.h`, `ctf.h`, `ctf-api.h`,
     `safe-ctype.h`, `elf/*.h`)
   - `libiberty/dwarfnames.c`
 - Fjalar code outside these files uses them only through a few functions:
-  it calls `process_elf_binary_data` (defined in `readelf.c`, called from
-  `fjalar_main.c`) and `dwarf_reg_name` (defined in `dwarf.c`, called from
-  `fjalar_main.c`, `fjalar_traversal.c`, and `generate_fjalar_entries.c`),
-  and the Fjalar code in `dwarf.c` and `readelf.c` calls Fjalar's hooks
+  it calls `process_elf_binary_data` (defined in `readelf_wrapper.c`,
+  called from `fjalar_main.c`), `dwarf_reg_name` (defined in
+  `dwarf_wrapper.c`, called from `fjalar_main.c`, `fjalar_traversal.c`, and
+  `generate_fjalar_entries.c`), and `dwarf_tag_name` (defined in
+  `dwarf_wrapper.c`, called from `typedata.c`), and the Fjalar code in
+  `dwarf.c` and `readelf.c` calls Fjalar's hooks
   (step 5), whose parameter types are Fjalar's own.  `fjalar_dwarf.h`
   includes `dwarf.h`, but no file outside the Binutils-derived ones uses
   `dwarf.h`'s data structures (such as `debug_info`, `dwarf_section`, and
@@ -285,10 +291,14 @@ small.
      tables, and line-number table, such as the `harvest_*` functions,
      `add_comp_unit`, and `insertIntoFunctionSymbolTable`.
      `check-hook-counts.sh` (step 7) derives the hooks from those headers,
-     so this plan does not list them.  Also keep the
-     Fjalar functions that `dwarf.c` and `readelf.c` define for the rest of
-     Fjalar:  `dwarf_reg_name` in `dwarf.c` and `process_elf_binary_data`
-     in `readelf.c` (see "Current state").  Re-check every
+     so this plan does not list them.  The merge does not change the
+     wrappers, but the wrappers' code uses the merged files' functions and
+     variables:  `dwarf_reg_name` and `dwarf_tag_name` in
+     `dwarf_wrapper.c`, and `process_elf_binary_data` and
+     `fjalar_process_file` in `readelf_wrapper.c` (see "Current state").
+     `fjalar_process_file` is adapted from upstream's `process_file` and
+     `process_object`; carry over upstream's changes to them that Fjalar
+     needs.  Re-check every
      call site (`harvest_formal_param_location_atom`,
      `harvest_location_list_entry`, `harvest_frame_base`,
      `harvest_debug_frame_entry`, etc.) against the restructured upstream
@@ -310,7 +320,7 @@ small.
        ensure it stays undefined.
      - New `readelf` command-line options or global flags: Fjalar sets
        `do_debug_*` and related globals itself, in
-       `process_elf_binary_data` at the end of `readelf.c`; check it for
+       `process_elf_binary_data` in `readelf_wrapper.c`; check it for
        renamed or newly required globals.
      - Changed data structures in `dwarf.h` (for example `debug_info`,
        `dwarf_section`, `separate_info`) and types (upstream replaced `dwarf_vma`
