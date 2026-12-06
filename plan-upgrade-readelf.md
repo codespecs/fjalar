@@ -42,7 +42,7 @@ new ones than to fix them.)
 - Fjalar does not run `readelf`; it compiles a modified copy of the
   `readelf` sources and uses the `harvest_*` hooks in `dwarf.c` to collect
   DWARF information.  Binutils-derived files in `valgrind/fjalar/`:
-  - `readelf.c` (~23.1k lines, 35 `#if 0` regions), `dwarf.c` (~13.0k, 31
+  - `readelf.c` (~23.0k lines, 34 `#if 0` regions), `dwarf.c` (~12.6k, 30
     `#if 0` regions), `dwarf.h`, `elfcomm.c/h`, `bucomm.h`, `demanguse.h`.
     Fjalar compiles `readelf.c`, `dwarf.c`, and `elfcomm.c` by compiling
     `readelf_wrapper.c`, `dwarf_wrapper.c`, and `elfcomm_wrapper.c`, each of
@@ -63,8 +63,9 @@ new ones than to fix them.)
   `dwarf.h`'s data structures (such as `debug_info`, `dwarf_section`, and
   `separate_info`) or its `dwarf_vma` type.  So if upstream changes those
   structures or types, only the Fjalar edits inside `dwarf.c` and
-  `readelf.c` need adjusting, plus the signatures of those functions if
-  they use the changed types.  However, every Fjalar file that includes
+  `readelf.c` and the code in the wrappers need adjusting, plus the
+  signatures of those functions if they use the changed types.  However,
+  every Fjalar file that includes
   `fjalar_dwarf.h`, directly or through `typedata.h` or `fjalar_include.h`,
   compiles `elfcomm.h` and `dwarf.h`.  So if those headers start to need
   a type or header that Valgrind's tool headers do not supply (such as
@@ -291,17 +292,23 @@ small.
      `typedata.h`, `fjalar_dwarf.h`, `fjalar_include.h`, `fjalar_main.h`,
      and `GenericHashtable.h`, which build Fjalar's DWARF entries, symbol
      tables, and line-number table, such as the `harvest_*` functions,
-     `add_comp_unit`, and `insertIntoFunctionSymbolTable`.
-     `check-hook-counts.sh` (step 7) derives the hooks from those headers,
-     so this plan does not list them.  The merge does not change the
-     wrappers, but the wrappers' code uses the merged files' functions and
-     variables:  `dwarf_reg_name` and `dwarf_tag_name` in
-     `dwarf_wrapper.c`, and `process_elf_binary_data` and
-     `fjalar_process_file` in `readelf_wrapper.c` (see "Current state").
-     `fjalar_process_file` is adapted from upstream's `process_file` and
-     `process_object`; carry over upstream's changes to them that Fjalar
-     needs.  Re-check every
-     call site (`harvest_formal_param_location_atom`,
+     `add_comp_unit`, `insertIntoFunctionSymbolTable`, and the
+     `fjalar_*` functions that the wrappers define, such as
+     `fjalar_record_die`.  `check-hook-counts.sh` (step 7) derives the
+     hooks from those headers, so this plan does not list them.  The merge
+     does not change the wrappers, but the wrappers' code uses the merged
+     files' functions and variables, such as `debug_information` and
+     `display_loc_list` in `dwarf_wrapper.c`, and
+     `initialise_dumps_byname` and `load_specific_debug_section` in
+     `readelf_wrapper.c` (see "Current state").  Some of the wrappers'
+     functions are adapted from upstream functions:  in
+     `readelf_wrapper.c`, `fjalar_process_file` from `process_file` and
+     `process_object`, `fjalar_process_section_contents` from
+     `process_section_contents`, and `fjalar_display_debug_section` from
+     `display_debug_section`; in `dwarf_wrapper.c`,
+     `fjalar_display_debug_loc` from `display_debug_loc`.  Carry over
+     upstream's changes to those upstream functions that Fjalar needs.
+     Re-check every call site (`harvest_formal_param_location_atom`,
      `harvest_location_list_entry`, `harvest_frame_base`,
      `harvest_debug_frame_entry`, etc.) against the restructured upstream
      code, so that no hook is dropped or moved to the wrong branch,

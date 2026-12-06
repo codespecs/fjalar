@@ -13270,33 +13270,7 @@ print_dynamic_symbol (Filedata *filedata, unsigned long si,
   bool is_valid;
   const char * sstr;
   Elf_Internal_Sym *psym = symtab + si;
-
-// START OF CODE ADDED FOR FJALAR
-
-  // PG - harvest object symbols so that we can get
-  // addresses for global and C++ static class variables
-  // and non-static function start addresses (we can get
-  // this from DWARF info, but it's a good sanity check)
-  // Don't harvest "HIDDEN" entries (just a heuristic) and
-  // also don't harvest entries with a 0 value because
-  // that's probably useless (yet another heuristic):
-  if (((STT_OBJECT == ELF_ST_TYPE (psym->st_info)) ||
-       (STT_FUNC == ELF_ST_TYPE (psym->st_info))) &&
-      psym->st_value &&
-      (STV_HIDDEN != ELF_ST_VISIBILITY (psym->st_other))) {
-
-    // PG - remember that this is strdup'ed!
-    char* symbol_name = VG_(strdup)("readelf.c: proc_symtable", &strtab[psym->st_name]);
-
-    if (STT_OBJECT == ELF_ST_TYPE (psym->st_info)) {
-      insertIntoVariableSymbolTable(symbol_name, (void *)(ptrdiff_t)psym->st_value);
-    }
-    else if (STT_FUNC == ELF_ST_TYPE (psym->st_info)) {
-      insertIntoFunctionSymbolTable(symbol_name, (void *)(ptrdiff_t)psym->st_value);
-    }
-  }
-
-// END FJALAR CODE
+  fjalar_harvest_symbol (psym, strtab);
 
   printf ("%6ld: ", si);
   print_vma (psym->st_value, LONG_HEX);
@@ -13705,32 +13679,7 @@ process_symbol_table (Filedata * filedata)
 	  unsigned long int strtab_size = 0;
 	  Elf_Internal_Sym * symtab;
 	  unsigned long si, num_syms;
-
-// START OF CODE ADDED FOR FJALAR
-
-          // PG - harvest address and size information for the .data,
-          // .bss, and .rodata sections:
-          if (0 == VG_(strcmp)(section_name (filedata, section), ".data")) {
-            data_section_addr = section->sh_addr;
-            data_section_size = section->sh_size;
-          }
-          else if (0 == VG_(strcmp)(section_name (filedata, section), ".bss")) {
-            bss_section_addr = section->sh_addr;
-            bss_section_size = section->sh_size;
-          }
-          else if (0 == VG_(strcmp)(section_name (filedata, section), ".rodata")) {
-            rodata_section_addr = section->sh_addr;
-            rodata_section_size = section->sh_size;
-          } else if (0 == VG_(strcmp)(section_name (filedata, section), ".data.rel.ro")) {
-	    // Rudd - There's another section known as .data.del.ro
-	    // It's similar in semantics to the .data section, but is used for
-	    // globals that need to appear constant at runtime but have to be
-	    // relocated first.
-	    relrodata_section_addr = section->sh_addr;
-            relrodata_section_size = section->sh_size;
-	  }
-
-// END FJALAR CODE
+	  fjalar_harvest_section (section_name (filedata, section), section);
 
 	  if ((section->sh_type != SHT_SYMTAB
 	       && section->sh_type != SHT_DYNSYM)
@@ -16337,7 +16286,7 @@ display_debug_section (int shndx, Elf_Internal_Shdr * section, Filedata * fileda
 		      ? section_name (filedata, section) : "");
   const char *print_name = printable_section_name (filedata, section);
   bfd_size_type length;
-  bool result = true; // Fjalar (observation): not always set correctly, but caller ignores
+  bool result = true;
   int i;
 
   length = section->sh_size;
@@ -16359,31 +16308,6 @@ display_debug_section (int shndx, Elf_Internal_Shdr * section, Filedata * fileda
 
   if (startswith (name, ".gnu.linkonce.wi."))
     name = ".debug_info";
-
-// START OF CODE ADDED FOR FJALAR
-
-  for (i = 0; i < max; i++)
-    if (streq (debug_displays[i].section.uncompressed_name, name))
-      {
-	struct dwarf_section * sec = &debug_displays [i].section;
-	if (i == line && startswith (name, ".debug_line."))
-	  sec->name = name;
-	else if (streq (sec->uncompressed_name, name))
-	  sec->name = sec->uncompressed_name;
-	else
-	  sec->name = sec->compressed_name;
-	if (load_specific_debug_section ((enum dwarf_section_display_enum) i,
-                                         section, filedata))
-          debug_displays[i].display (sec, filedata);
-        break;
-      }
-
-  if (i == -1)
-    printf (_("Unrecognized debug section: %s\n"), print_name);
-
-// END FJALAR CODE
-
-#if 0 // replaced by Fjalar code above
 
   /* See if we know how to display the contents of this section.  */
   for (i = 0; i < max; i++)
@@ -16430,8 +16354,6 @@ display_debug_section (int shndx, Elf_Internal_Shdr * section, Filedata * fileda
       printf (_("Unrecognized debug section: %s\n"), print_name);
       result = false;
     }
-
-#endif // replaced by Fjalar code above
 
   return result;
 }
