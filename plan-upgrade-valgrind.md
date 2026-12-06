@@ -314,7 +314,7 @@ Memcheck and DynComp depend tightly on Valgrind core:
    the likely cause is a `configure.ac` / `Makefile.am` merge error or a
    newer required autoconf/automake version; check `valgrind-new/autogen.sh`
    and NEWS for tool-version requirements, and make sure the CI Docker images
-   (`mdernst/daikon-ubuntu-jdk11-plus`, `mdernst/daikon-rockylinux-jdk25-plus`)
+   (`mdernst/daikon-ubuntu-jdk21-plus`, `mdernst/daikon-rockylinux-jdk25-plus`)
    satisfy them.
 
 9. **Test.**  Run these from `$FJALAR` (`cd $FJALAR`).
@@ -387,7 +387,7 @@ Memcheck and DynComp depend tightly on Valgrind core:
      Ubuntu job (writing the list to `$INV` on the host):
 
      ```sh
-     docker run --rm -v "$INV:/host" mdernst/daikon-ubuntu-jdk11-plus:latest bash -c '
+     docker run --rm -v "$INV:/host" mdernst/daikon-ubuntu-jdk21-plus:latest bash -c '
        export INV=/tmp/inv VNEWTAG=VALGRIND_3_27_1
        git clone -q -b $VNEWTAG --depth 1 https://sourceware.org/git/valgrind.git $INV/valgrind-new
        git clone -q --depth 1 https://github.com/codespecs/fjalar.git $INV/fjalar
