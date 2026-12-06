@@ -99,7 +99,7 @@ jobs:
   regtest_ubuntu_26_04:
     runs-on: ubuntu-latest
     container:
-      image: mdernst/daikon-ubuntu-jdk11-plus:latest
+      image: mdernst/daikon-ubuntu-jdk21-plus:latest
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
