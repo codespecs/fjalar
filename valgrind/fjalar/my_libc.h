@@ -192,6 +192,12 @@ long int strtol(const char *nptr, char **endptr, int base);
 unsigned long int strtoul(const char *nptr, char **endptr, int base);
 int atoi(const char* s);
 
+/* libiberty.h */
+
+void *xmalloc(size_t size);
+void *xcalloc(size_t nelem, size_t elsize);
+void *xrealloc(void *oldmem, size_t size);
+
 /* string.h */
 
 char *strtok(char *s, const char *delim);

@@ -57,7 +57,10 @@ CXXFLAGS += -Wno-cast-qual
 CFLAGS   += -fcommon
 CXXFLAGS += -fcommon
 
-# Fjalar's sources, in addition to the Memcheck sources.
+# Fjalar's sources, in addition to the Memcheck sources.  Each of
+# readelf_wrapper.c, dwarf_wrapper.c, and elfcomm_wrapper.c includes the
+# Binutils-derived file of the same base name, which is not compiled on its
+# own.
 FJALAR_SOURCES_COMMON += \
 	fjalar_dwarf.c \
 	fjalar_main.c \
@@ -66,10 +69,10 @@ FJALAR_SOURCES_COMMON += \
 	generate_fjalar_entries.c \
 	GenericHashtable.c \
 	fjalar_traversal.c \
-	readelf.c \
-	dwarf.c \
+	readelf_wrapper.c \
+	dwarf_wrapper.c \
 	libiberty/dwarfnames.c \
-	elfcomm.c \
+	elfcomm_wrapper.c \
 	typedata.c \
 	disambig.c \
 	my_libc.c \
@@ -95,10 +98,9 @@ endif
 
 # The copies of Binutils files print unsigned values with signed formats and
 # vice versa.  binutils-shim/sysdep.h cannot disable -Wformat-signedness for
-# them, because GCC's pragma cannot, so disable it for their object files.
-# That also disables it for Fjalar's own code in readelf.c and dwarf.c,
-# until Phase 3 of plan-reduce-readelf-diffs.md (at the top of the
-# repository) moves that code out of them.
+# them, because GCC's pragma cannot, so disable it for the object files of
+# the wrappers that include them.  That also disables it for Fjalar's own
+# code in the copies and in the wrappers.
 # binutils-shim/sysdep.h prints the output of each of those files only
 # while the file's FJALAR_BINUTILS_PRINTING is true.
 # These are GNU make target-specific variables.  They append to the
@@ -107,22 +109,22 @@ endif
 # only if configure found that the compiler supports -Wformat-signedness.
 FJALAR_BINUTILS_WARNING_CFLAGS = \
 	$(if $(FLAG_W_FORMAT_SIGNEDNESS),-Wno-format-signedness)
-fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-readelf.$(OBJEXT) \
-fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-elfcomm.$(OBJEXT): \
+fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-readelf_wrapper.$(OBJEXT) \
+fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-elfcomm_wrapper.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@_CFLAGS += \
 	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
 	-DFJALAR_BINUTILS_PRINTING=fjalar_debug
-fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-dwarf.$(OBJEXT): \
+fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@-dwarf_wrapper.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_PRI@_@VGCONF_OS@_CFLAGS += \
 	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
 	-DFJALAR_BINUTILS_PRINTING=FJALAR_DWARF_PRINTING
 if VGCONF_HAVE_PLATFORM_SEC
-fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-readelf.$(OBJEXT) \
-fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-elfcomm.$(OBJEXT): \
+fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-readelf_wrapper.$(OBJEXT) \
+fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-elfcomm_wrapper.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@_CFLAGS += \
 	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
 	-DFJALAR_BINUTILS_PRINTING=fjalar_debug
-fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-dwarf.$(OBJEXT): \
+fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@-dwarf_wrapper.$(OBJEXT): \
 	fjalar_@VGCONF_ARCH_SEC@_@VGCONF_OS@_CFLAGS += \
 	$(FJALAR_BINUTILS_WARNING_CFLAGS) \
 	-DFJALAR_BINUTILS_PRINTING=FJALAR_DWARF_PRINTING

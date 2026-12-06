@@ -797,7 +797,7 @@ double read_float_return2(ThreadId tid);
 #endif
 
 // Returns the name of the register with the given DWARF register
-// number, for debugging output (defined in dwarf.c).
+// number, for debugging output (defined in dwarf_wrapper.c).
 const HChar* dwarf_reg_name(UInt regNum);
 
 // Entries for tracking the runtime state of functions at entrances
