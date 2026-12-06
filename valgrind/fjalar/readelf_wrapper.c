@@ -34,6 +34,11 @@
 
 #include "readelf.c"
 
+/* sysdep.h disables -Wunused-function for the copy of Binutils code, but
+   Fjalar's code below should get the warning.  GCC applies a diagnostic
+   pragma by source location, so this one does not affect the code above.  */
+#pragma GCC diagnostic warning "-Wunused-function"
+
 /* Harvests the address of the symbol PSYM, whose name is in STRTAB, if it
    is an object or a function, so that Fjalar can get the addresses of
    global and C++ static class variables and of non-static functions.  (The
@@ -140,10 +145,12 @@ fjalar_display_debug_section (Elf_Internal_Shdr * section, Filedata * filedata)
 }
 
 /* Fjalar's version of process_section_contents.  It displays each
-   debugging section of FILEDATA whose dump was requested, which harvests
-   its contents.  Fjalar requests no other dump.  It returns false if a
-   section that it displayed has the NOBITS type, or if a dump was requested
-   for a section that does not exist.  */
+   debugging section of FILEDATA for which process_section_headers requested
+   a dump, which harvests the section's contents.  process_elf_binary_data
+   sets the do_debug_* flags that determine those requests, and Fjalar
+   requests no other kind of dump.  It returns false if a section that it
+   displayed has the NOBITS type, or if FILEDATA's dump requests name a
+   section that does not exist.  */
 static bool
 fjalar_process_section_contents (Filedata * filedata)
 {

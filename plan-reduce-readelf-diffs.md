@@ -124,8 +124,11 @@ the wrappers, moved `xmalloc` and its relatives to `my_libc.c`, and restored
 PR 8 moved Fjalar's versions of replaced functions to the wrappers, as
 `fjalar_display_debug_loc`, `fjalar_display_debug_section`, and
 `fjalar_process_section_contents`, and restored upstream's
-`display_debug_section` and `process_section_contents`, which are compiled
-but unused.  The shim `sysdep.h` disables `-Wunused-function`, and
+`display_debug_section`, which is compiled but unused.  Upstream's
+`process_section_contents` is also unused, but it still has two `#if 0`
+blocks, around the HEX, RELOC, and STRING dumps and around the CTF dump.
+Restoring them requires enabling `dump_section_as_bytes` and
+`dump_section_as_strings`.  The shim `sysdep.h` disables `-Wunused-function`, and
 `dwarf_wrapper.c` defines a `find_cu_tu_set` that returns NULL, because
 Fjalar compiles with `-O0`, which emits the unused functions, and
 `display_debug_section` calls `find_cu_tu_set`.  PR 8 also made each hook

@@ -2953,7 +2953,7 @@ read_and_display_attr_value (unsigned long           attribute,
 	  // Fjalar reads location lists only for compilation units before
 	  // DWARF 5 (see fjalar_display_debug_loc), so it records no others.
 	  if (dwarf_version < 5
-	      && is_location_list_form (attribute, form, dwarf_version))
+	      && fjalar_is_location_list_form (attribute, form, dwarf_version))
 	  // end of Fjalar code
 	    {
 	      /* Process location list.  */
@@ -3451,7 +3451,7 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_AT_GNU_call_site_target:
     case DW_AT_call_target_clobbered:
     case DW_AT_GNU_call_site_target_clobbered:
-      if (is_location_list_form (attribute, form, dwarf_version))  // Fjalar
+      if (fjalar_is_location_list_form (attribute, form, dwarf_version))  // Fjalar
 	{
 	  if (attribute != DW_AT_rnglists_base
 	      && attribute != DW_AT_str_offsets_base)

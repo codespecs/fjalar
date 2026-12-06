@@ -35,13 +35,18 @@
    decode_location_expression, which dwarf.c uses.  pass2 is PASS_2 during
    the second pass over the .debug_info section, which is the one that
    harvests (see fjalar_debug_info_end), and ok_to_harvest is OK_TO_HARVEST
-   if decode_location_expression may harvest.  */
+   if decode_location_expression is permitted to harvest.  */
 #define PASS_1            0
 #define PASS_2            1
 #define DO_NOT_HARVEST    0
 #define OK_TO_HARVEST     1
 
 #include "dwarf.c"
+
+/* sysdep.h disables -Wunused-function for the copy of Binutils code, but
+   Fjalar's code below should get the warning.  GCC applies a diagnostic
+   pragma by source location, so this one does not affect the code above.  */
+#pragma GCC diagnostic warning "-Wunused-function"
 
 /* Returns the name of DWARF tag TAG, such as "DW_TAG_variable", for
    Fjalar's debugging output.  */
@@ -145,23 +150,24 @@ fjalar_harvest_piece (dwarf_entry *entry, dwarf_vma size, bool is_last_op)
 
 /* Attributes.  */
 
-/* Used to skip the DIEs that Fjalar does not need, which are the subtrees
-   of inlined subroutines.  While ignore_die_entries is true,
-   ignore_die_level holds the level of the DIE whose subtree is being
-   skipped; skipping ends when that subtree's terminating null entry is
-   seen.  */
+/* ignore_die_entries is true while process_debug_info reads a DIE that
+   Fjalar does not need, which is one in the subtree of an inlined
+   subroutine.  While ignore_die_entries is true, ignore_die_level holds the
+   level of the DIE whose subtree Fjalar skips; fjalar_end_children ends
+   the skip at the null entry that terminates that subtree.  */
 static int ignore_die_level;
 static bool ignore_die_entries;
 
-/* Returns true if the value of an attribute with the given form is a
-   location list offset or index.  */
+/* Returns true if the value of ATTRIBUTE, whose form is FORM, is a
+   location list offset or index in a compilation unit whose DWARF version
+   is DWARF_VERSION.  */
 bool
-is_location_list_form (unsigned long attribute, unsigned long form,
+fjalar_is_location_list_form (unsigned long attribute, unsigned long form,
 		       int dwarf_version)
 {
   if (form == DW_FORM_sec_offset || form == DW_FORM_loclistx)
     return true;
-  // Before DWARF 4, DW_FORM_data4 and DW_FORM_data8 may be either a
+  // Before DWARF 4, DW_FORM_data4 and DW_FORM_data8 can be either a
   // location list offset or a constant.  A member's offset does not
   // vary with the program counter, so treat it as a constant.
   return (dwarf_version < 4
@@ -169,10 +175,10 @@ is_location_list_form (unsigned long attribute, unsigned long form,
 	  && attribute != DW_AT_data_member_location);
 }
 
-/* Returns true if read_and_display_attr_value may harvest the value of
-   ATTRIBUTE of ENTRY: if PASS2 is true, ENTRY is not in a skipped subtree,
-   and typedata.c records ATTRIBUTE for ENTRY.  Returns false if ENTRY is
-   NULL.  */
+/* Returns true if read_and_display_attr_value is permitted to harvest the
+   value of ATTRIBUTE of ENTRY: if PASS2 is true, ENTRY is not in a skipped
+   subtree, and typedata.c records ATTRIBUTE for ENTRY.  Returns false if
+   ENTRY is NULL.  */
 int
 fjalar_ok_to_harvest (dwarf_entry *entry, unsigned long attribute, int pass2)
 {
@@ -273,7 +279,7 @@ fjalar_display_location_list_attribute (dwarf_entry *entry, int ok_to_harvest,
 					int dwarf_version)
 {
   if (form == DW_FORM_loclistx
-      || !is_location_list_form (attribute, form, dwarf_version))
+      || !fjalar_is_location_list_form (attribute, form, dwarf_version))
     return;
   if (ok_to_harvest)
     {
@@ -353,10 +359,14 @@ fjalar_record_die (unsigned long tag, int has_children, int level,
       return NULL;
     }
 
-  if (num_relevant_entries == 0)
+  /* If the first pass stopped early, as on corrupt DWARF, then
+     fjalar_debug_info_end never allocated dwarf_entry_array, and
+     dwarf_entry_array_size is 0.  If the second pass finds more DIEs than
+     the first pass counted, then dwarf_entry_array has no room for them.  */
+  if (num_relevant_entries == 0 || next_entry_index >= dwarf_entry_array_size)
     return NULL;
 
-  e = &dwarf_entry_array[next_entry_index++];
+  e =&dwarf_entry_array[next_entry_index++];
   e->ID = die_offset;
   e->tag_name = tag;
   e->level = level;
@@ -512,7 +522,7 @@ fjalar_record_line_copy (dwarf_vma address)
    instead.  */
 #define TOMBSTONE_ADDRESS 1
 
-/* True when the current base address of the location list that
+/* True if the current base address of the location list that
    display_loc_list is reading is a tombstone.  */
 static bool loc_list_base_is_tombstone;
 
@@ -606,7 +616,7 @@ fjalar_display_debug_loc (struct dwarf_section *section, void *file)
       if (num_loc_offsets == 0 || debug_information [i].dwarf_version >= 5)
         continue;
 
-      // Several attributes may name the same location list; read it once.
+      // Several attributes can name the same location list; read it once.
       // Sort a copy, because debug_information [i].loc_offsets is in
       // attribute order.
       loc_offsets = (dwarf_vma *) xcmalloc (num_loc_offsets, sizeof (*loc_offsets));

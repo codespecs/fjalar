@@ -172,11 +172,13 @@ fjalar_binutils_puts (Bool printing, const char *s)
    a pragma cannot.
    -Wunused-function warns about an upstream function that a wrapper, such
    as readelf_wrapper.c, replaces with Fjalar's version, such as
-   process_section_contents.  The upstream function stays unchanged and
+   display_debug_section.  The upstream function stays unchanged and
    compiled, but unused, so that a merge of a newer version of Binutils
    does not conflict with Fjalar's version.  It must still link:  for
    example, dwarf_wrapper.c defines find_cu_tu_set, which the unused
-   display_debug_section calls, because dwarf.c disables upstream's.  */
+   display_debug_section calls, because dwarf.c disables upstream's.
+   dwarf_wrapper.c and readelf_wrapper.c re-enable -Wunused-function after
+   the #include, for Fjalar's code.  */
 
 #pragma GCC diagnostic ignored "-Wdiscarded-qualifiers"
 #pragma GCC diagnostic ignored "-Wunused-function"

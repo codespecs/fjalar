@@ -619,8 +619,8 @@ void fjalar_record_offset_op(int ok_to_harvest, dwarf_entry* entry,
                              location_list* ll, unsigned op,
                              dwarf_signed_vma offset, int regno);
 void fjalar_harvest_piece(dwarf_entry* entry, dwarf_vma size, bool is_last_op);
-bool is_location_list_form(unsigned long attribute, unsigned long form,
-                           int dwarf_version);
+bool fjalar_is_location_list_form(unsigned long attribute, unsigned long form,
+                                  int dwarf_version);
 int fjalar_ok_to_harvest(dwarf_entry* entry, unsigned long attribute, int pass2);
 void fjalar_harvest_reference(dwarf_entry* entry, unsigned long attribute,
                               dwarf_vma offset);
