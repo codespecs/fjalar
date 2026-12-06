@@ -1,6 +1,6 @@
 # Expected failures of Valgrind's regression tests ("make regtest") in CI
 # job regtest_ubuntu_26_04 (see .github/workflows/ci.yml), which runs in
-# container image mdernst/daikon-ubuntu-jdk11-plus:latest.  Rebuilding that
+# container image mdernst/daikon-ubuntu-jdk21-plus:latest.  Rebuilding that
 # image (for example, with a new gdb or glibc) can change which tests fail.
 # See check-regtest.sh for the format.  To regenerate, download the job's
 # artifact (gh run download <run-id> -n regtest-results-regtest_ubuntu_26_04)
