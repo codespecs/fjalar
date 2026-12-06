@@ -59,15 +59,16 @@ jobs:
       - name: check-valgrind-whitespace.sh
         run: ./check-valgrind-whitespace.sh --valgrind=../valgrind-old
 
-  # The JDK version doesn't matter, but these Docker images happen to use
-  # different underlying OS versions.
+  # Daikon requires JDK 21 or later.  Beyond that, the JDK version doesn't
+  # matter, but these Docker images happen to use different underlying OS
+  # versions.
 
   # These jobs run ./test.sh; see that file for the steps.
 
   ubuntu_26_04:
     runs-on: ubuntu-latest
     container:
-      image: mdernst/daikon-ubuntu-jdk11-plus:latest
+      image: mdernst/daikon-ubuntu-jdk21-plus:latest
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7
@@ -167,7 +168,7 @@ jobs:
   kvasir_ubuntu_26_04:
     runs-on: ubuntu-latest
     container:
-      image: mdernst/daikon-ubuntu-jdk11-plus:latest
+      image: mdernst/daikon-ubuntu-jdk21-plus:latest
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v7

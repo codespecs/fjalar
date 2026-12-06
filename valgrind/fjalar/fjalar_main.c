@@ -1464,7 +1464,7 @@ void fjalar_post_clo_init()
 
   FJALAR_DPRINTF("Typedata structures completed\n");
 
-  // Calls into readelf.c:
+  // Calls into readelf_wrapper.c:
   process_elf_binary_data(executable_filename);
 
   FJALAR_DPRINTF("Process elf binary completed\n");

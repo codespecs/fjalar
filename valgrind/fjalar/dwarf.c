@@ -61,14 +61,8 @@
 #define CHAR_BIT 8
 #endif
 
-// some versions of ansidecl.h no longer define PTR
-#ifndef PTR
-#define PTR void *
-#endif
-
 // Fjalar code
 
-#include "elf/internal.h"
 #include "fjalar_main.h"
 #include "fjalar_dwarf.h"
 #include "typedata.h"
@@ -140,11 +134,6 @@ unsigned long num_relevant_entries = 0;
 // pair of zero addresses terminates a location list; a linker uses 1
 // instead.
 #define TOMBSTONE_ADDRESS 1
-
-char *string_table;
-unsigned long string_table_length;
-Elf_Internal_Ehdr elf_header;
-Elf_Internal_Shdr *section_headers;
 
 // Used to skip unneeded dwarf entries.  While ignore_die_entries is true,
 // ignore_die_level holds the level of the DIE whose subtree is being
@@ -226,65 +215,6 @@ static struct cu_tu_set *tu_sets = NULL;
 static bool load_cu_tu_indexes (void *);
 
 #endif // This code is not needed for Fjalar
-
-// start of Fjalar code
-
-// Fjalar - begin custom libiberty.a functions
-
-static void
-xmalloc_failed (size_t size)
-{
-  fprintf (stderr,
-	   "\ndwarf.c: out of memory allocating %lu bytes\n",
-	   (unsigned long) size);
-  VG_(exit)(1);
-}
-
-PTR
-xmalloc (size_t size)
-{
-  PTR newmem;
-
-  if (size == 0)
-    size = 1;
-  newmem = VG_(malloc)("dwarf.c: xmalloc", size);
-  if (!newmem)
-    xmalloc_failed (size);
-  return (newmem);
-}
-
-PTR
-xcalloc (size_t nelem, size_t elsize)
-{
-  PTR newmem;
-
-  if (nelem == 0 || elsize == 0)
-    nelem = elsize = 1;
-
-  newmem = VG_(calloc) ("dwarf.c: xcalloc", nelem, elsize);
-  if (!newmem)
-    xmalloc_failed (nelem * elsize);
-
-  return (newmem);
-}
-
-PTR
-xrealloc (PTR oldmem, size_t size)
-{
-  PTR newmem;
-
-  if (size == 0)
-    size = 1;
-  if (!oldmem)
-    newmem = VG_(malloc)("dwarf.c: xrealloc", size);
-  else
-    newmem = VG_(realloc)("dwarf.c: xrealloc", oldmem, size);
-  if (!newmem)
-    xmalloc_failed (size);
-  return (newmem);
-}
-
-// Fjalar - end custom libiberty.a functions
 
 /* An array that indicates for a given level of CU nesting whether
    the latest DW_AT_type seen for that level was a signed type or
@@ -1263,7 +1193,7 @@ process_abbrev_set (struct dwarf_section *section,
   return NULL;
 }
 
-const char *  // no static for Fjalar
+static const char *
 get_TAG_name (unsigned long tag)
 {
   const char *name = get_DW_TAG_name ((unsigned int) tag);
@@ -9215,7 +9145,7 @@ static const char *const dwarf_regnames_iamcu[] =
   NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL  /* 93 - 100  */
 };
 
-void // no static for fjalar
+static void
 init_dwarf_regnames_i386 (void)
 {
   dwarf_regnames = dwarf_regnames_i386;
@@ -9223,7 +9153,7 @@ init_dwarf_regnames_i386 (void)
   dwarf_regnames_lookup_func = regname_internal_by_table_only;
 }
 
-void // no static for fjalar
+static void
 init_dwarf_regnames_iamcu (void)
 {
   dwarf_regnames = dwarf_regnames_iamcu;
@@ -9269,7 +9199,7 @@ static const char *const dwarf_regnames_x86_64[] =
   "k0", "k1", "k2", "k3", "k4", "k5", "k6", "k7"
 };
 
-void // no static for fjalar
+static void
 init_dwarf_regnames_x86_64 (void)
 {
   dwarf_regnames = dwarf_regnames_x86_64;
@@ -9517,14 +9447,6 @@ regname (unsigned int regno, int name_only_p)
   else
     snprintf (reg, sizeof (reg), "r%d", regno);
   return reg;
-}
-
-/* Returns the name of DWARF register REGNO, for Fjalar's debugging
-   output.  */
-const char *
-dwarf_reg_name (unsigned int regno)
-{
-  return regname (regno, 1);
 }
 
 static void

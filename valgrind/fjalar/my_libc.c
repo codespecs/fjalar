@@ -1282,6 +1282,64 @@ int atoi(const char* s) {
   return sign==-1?-v:v;
 }
 
+/* libiberty.h */
+
+/* These follow libiberty's xmalloc.c.  The copies of Binutils files call
+   them.  */
+
+static void
+xmalloc_failed (size_t size)
+{
+  fprintf (stderr,
+	   "\nmy_libc.c: out of memory allocating %lu bytes\n",
+	   (unsigned long) size);
+  VG_(exit)(1);
+}
+
+void *
+xmalloc (size_t size)
+{
+  void *newmem;
+
+  if (size == 0)
+    size = 1;
+  newmem = VG_(malloc)("my_libc.c: xmalloc", size);
+  if (!newmem)
+    xmalloc_failed (size);
+  return (newmem);
+}
+
+void *
+xcalloc (size_t nelem, size_t elsize)
+{
+  void *newmem;
+
+  if (nelem == 0 || elsize == 0)
+    nelem = elsize = 1;
+
+  newmem = VG_(calloc) ("my_libc.c: xcalloc", nelem, elsize);
+  if (!newmem)
+    xmalloc_failed (nelem * elsize);
+
+  return (newmem);
+}
+
+void *
+xrealloc (void *oldmem, size_t size)
+{
+  void *newmem;
+
+  if (size == 0)
+    size = 1;
+  if (!oldmem)
+    newmem = VG_(malloc)("my_libc.c: xrealloc", size);
+  else
+    newmem = VG_(realloc)("my_libc.c: xrealloc", oldmem, size);
+  if (!newmem)
+    xmalloc_failed (size);
+  return (newmem);
+}
+
 /* string.h */
 
 static size_t my_strspn(const char *s, const char *accept)

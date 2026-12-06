@@ -314,7 +314,8 @@ Memcheck and DynComp depend tightly on Valgrind core:
    the likely cause is a `configure.ac` / `Makefile.am` merge error or a
    newer required autoconf/automake version; check `valgrind-new/autogen.sh`
    and NEWS for tool-version requirements, and make sure the CI Docker images
-   (`mdernst/daikon-ubuntu-jdk11-plus`, `mdernst/daikon-rockylinux-jdk25-plus`)
+   (`mdernst/daikon-ubuntu-jdk11-plus`, `mdernst/daikon-ubuntu-jdk21-plus`,
+   `mdernst/daikon-rockylinux-jdk25-plus`)
    satisfy them.
 
 9. **Test.**  Run these from `$FJALAR` (`cd $FJALAR`).
