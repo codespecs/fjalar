@@ -179,7 +179,12 @@ merge of 2.47:
   `loc_views` and `have_frame_base` arrays, which Fjalar does not read;
   and `free_debug_memory`, which Fjalar calls after it has harvested the
   debugging information, also frees `have_frame_base`, `cu_abbrev_map`,
-  and `shndx_pool`, as upstream's does.  The text segment of
+  and `shndx_pool`, as upstream's does.  `free_debug_memory` does not free
+  `loc_views`, so each compilation unit that has location lists leaks its
+  `loc_views` array, as in upstream 2.39.  The merge of 2.47 fixes the
+  leak, because 2.47's `free_debug_information` frees `loc_views`.  PR 9
+  also restored upstream's writes to `loc_views`, which Fjalar had
+  commented out.  The text segment of
   `fjalar-amd64-linux` grew by 32 KB, or 0.9%.
 - It merged adjacent blocks in `readelf.c` whose code needs functions that
   Fjalar lacks, such as `gmtime`:  the block around `get_machine_name` with

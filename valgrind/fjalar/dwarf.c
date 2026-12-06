@@ -2982,7 +2982,7 @@ read_and_display_attr_value (unsigned long           attribute,
 		  // offset and pads the views to match.
 		  if (debug_info_p->num_loc_offsets
 		      > debug_info_p->num_loc_views)
-		    debug_info_p->num_loc_views++;
+		    debug_info_p->loc_views [debug_info_p->num_loc_views++] = vm1;
 		  debug_info_p->loc_offsets [num] = uvalue;
 		  debug_info_p->num_loc_offsets++;
 		  // end of Fjalar code
@@ -2992,13 +2992,15 @@ read_and_display_attr_value (unsigned long           attribute,
 		  // start of Fjalar code
 		  // A DW_AT_GNU_locviews attribute may precede its location
 		  // list attribute, so there may be one more view than offsets.
-		  if (debug_info_p->num_loc_views
-		      > debug_info_p->num_loc_offsets)
+		  // Fjalar therefore omits upstream's assertion that there are
+		  // no more views than offsets.
 		  // end of Fjalar code
+		  num = debug_info_p->num_loc_views;
+		  if (num > debug_info_p->num_loc_offsets)
 		    warn (_("More DW_AT_GNU_locview attributes than location offset attributes\n"));
 		  else
 		    {
-		      //debug_info_p->loc_views [num] = uvalue;  // Fjalar doesn't need
+		      debug_info_p->loc_views [num] = uvalue;
 		      debug_info_p->num_loc_views++;
 		    }
 		}
@@ -4210,7 +4212,7 @@ process_debug_info (struct dwarf_section * section,
 	    switch (debug_info_p->num_loc_offsets - debug_info_p->num_loc_views)
 	      {
 	      case 1:
-		//debug_info_p->loc_views [debug_info_p->num_loc_views] = vm1;  // Fjalar doesn't need
+		debug_info_p->loc_views [debug_info_p->num_loc_views] = vm1;
 		debug_info_p->num_loc_views++;
 		assert (debug_info_p->num_loc_views
 			== debug_info_p->num_loc_offsets);

@@ -48,8 +48,9 @@ new ones than to fix them.)
     `readelf_wrapper.c`, `dwarf_wrapper.c`, and `elfcomm_wrapper.c`, each of
     which includes one of them, followed by Fjalar code that can use the
     file's `static` functions.
-  - `include/` (`dwarf2.def`, `dwarf2.h`, `demangle.h`, `ctf.h`, `ctf-api.h`,
-    `safe-ctype.h`, `elf/*.h`, `opcode/riscv-opc.h`)
+  - `include/` (`ansidecl.h`, `dwarf2.def`, `dwarf2.h`, `demangle.h`,
+    `ctf.h`, `ctf-api.h`, `safe-ctype.h`, `aout/ar.h`, `elf/*.h`,
+    `gdb/gdb-index.h`, `opcode/riscv-opc.h`)
   - `libiberty/dwarfnames.c`
 - Fjalar code outside these files uses them only through a few functions:
   it calls `process_elf_binary_data` (defined in `readelf_wrapper.c`,
