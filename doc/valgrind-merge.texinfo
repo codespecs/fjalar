@@ -1111,8 +1111,12 @@ than in a copied file wherever it can go there.  For example, a wrapper
 defines each function that other Fjalar files call, such as
 @code{process_elf_binary_data}, and each extern function, such as
 @code{dwarf_tag_name}, that gives other Fjalar files access to a
-@code{static} function of a copied file.  Do not remove @code{static}
-from a function of a copied file.
+@code{static} function of a copied file.  A wrapper also defines Fjalar's
+version of each upstream function that Fjalar replaces, such as
+@code{fjalar_display_debug_loc} for @code{display_debug_loc}, and the
+functions, declared in @file{typedata.h}, that Fjalar's hooks in the
+copied file call, such as @code{fjalar_record_die}.  Do not remove
+@code{static} from a function of a copied file.
 
 One complication is that Valgrind is compiled with many more
 compiler warning options than Binutils.  Currently, this list is:

@@ -8,8 +8,10 @@
    Copyright (C) 2004-2006 Philip Guo (pgbovine@alum.mit.edu),
    MIT CSAIL Program Analysis Group
 
-   fjalar_process_file is adapted from process_file and process_object in
-   Binutils' binutils/readelf.c, which is
+   fjalar_process_file is adapted from process_file and process_object,
+   fjalar_process_section_contents from process_section_contents, and
+   fjalar_display_debug_section from display_debug_section, in Binutils'
+   binutils/readelf.c, which is
    Copyright (C) 1998-2022 Free Software Foundation, Inc.
 
    This program is free software; you can redistribute it and/or
@@ -23,9 +25,167 @@
    translation unit as readelf.c, so it can call readelf.c's static
    functions and use its static variables.  Fjalar code here instead of in
    readelf.c cannot conflict with upstream changes when a newer version of
-   Binutils is merged into readelf.c.  */
+   Binutils is merged into readelf.c.
+
+   readelf.c calls Fjalar's hooks, which harvest the information that Fjalar
+   needs as readelf.c displays it.  Each hook in readelf.c is a single line,
+   which calls one of the functions that this file defines and typedata.h
+   declares.  */
 
 #include "readelf.c"
+
+/* Harvests the address of the symbol PSYM, whose name is in STRTAB, if it
+   is an object or a function, so that Fjalar can get the addresses of
+   global and C++ static class variables and of non-static functions.  (The
+   DWARF information gives the address of a function too, but the symbol
+   table is a good sanity check.)  As heuristics, ignores a hidden symbol
+   and a symbol whose value is 0, which is probably useless.  */
+void
+fjalar_harvest_symbol (const Elf_Internal_Sym *psym, const char *strtab)
+{
+  char *symbol_name;
+
+  if ((ELF_ST_TYPE (psym->st_info) != STT_OBJECT
+       && ELF_ST_TYPE (psym->st_info) != STT_FUNC)
+      || psym->st_value == 0
+      || ELF_ST_VISIBILITY (psym->st_other) == STV_HIDDEN)
+    return;
+
+  // The symbol tables take ownership of symbol_name.
+  symbol_name = VG_(strdup) ("readelf.c: proc_symtable", &strtab[psym->st_name]);
+
+  if (ELF_ST_TYPE (psym->st_info) == STT_OBJECT)
+    insertIntoVariableSymbolTable (symbol_name, (void *) (ptrdiff_t) psym->st_value);
+  else
+    insertIntoFunctionSymbolTable (symbol_name, (void *) (ptrdiff_t) psym->st_value);
+}
+
+/* Harvests the address and size of SECTION, whose name is NAME, if it is
+   the .data, .bss, .rodata, or .data.rel.ro section.  The .data.rel.ro
+   section is like the .data section, but it holds globals that appear
+   constant at run time but that the dynamic linker relocates first.
+   (Rudd)  */
+void
+fjalar_harvest_section (const char *name, const Elf_Internal_Shdr *section)
+{
+  if (VG_(strcmp) (name, ".data") == 0)
+    {
+      data_section_addr = section->sh_addr;
+      data_section_size = section->sh_size;
+    }
+  else if (VG_(strcmp) (name, ".bss") == 0)
+    {
+      bss_section_addr = section->sh_addr;
+      bss_section_size = section->sh_size;
+    }
+  else if (VG_(strcmp) (name, ".rodata") == 0)
+    {
+      rodata_section_addr = section->sh_addr;
+      rodata_section_size = section->sh_size;
+    }
+  else if (VG_(strcmp) (name, ".data.rel.ro") == 0)
+    {
+      relrodata_section_addr = section->sh_addr;
+      relrodata_section_size = section->sh_size;
+    }
+}
+
+/* Fjalar's version of display_debug_section.  It displays SECTION of
+   FILEDATA, if it is a debugging section, which harvests its contents.
+   Unlike display_debug_section, it recognizes only the uncompressed name
+   of a section, and it does not free a section after displaying it,
+   because Fjalar's harvested data points into some sections, such as
+   .debug_str.  It returns false if the section has the NOBITS type.  */
+static bool
+fjalar_display_debug_section (Elf_Internal_Shdr * section, Filedata * filedata)
+{
+  const char *name = (section_name_valid (filedata, section)
+		      ? section_name (filedata, section) : "");
+  const char *print_name = printable_section_name (filedata, section);
+  bfd_size_type length;
+  int i;
+
+  length = section->sh_size;
+  if (length == 0)
+    {
+      printf (_("\nSection '%s' has no debugging data.\n"), print_name);
+      return true;
+    }
+  if (section->sh_type == SHT_NOBITS)
+    {
+      /* There is no point in dumping the contents of a debugging section
+	 which has the NOBITS type - the bits in the file will be random.
+	 This can happen when a file containing a .eh_frame section is
+	 stripped with the --only-keep-debug command line option.  */
+      printf (_("section '%s' has the NOBITS type - its contents are unreliable.\n"),
+	      print_name);
+      return false;
+    }
+
+  if (startswith (name, ".gnu.linkonce.wi."))
+    name = ".debug_info";
+
+  for (i = 0; i < max; i++)
+    if (streq (debug_displays[i].section.uncompressed_name, name))
+      {
+	struct dwarf_section * sec = &debug_displays [i].section;
+	sec->name = sec->uncompressed_name;
+	if (load_specific_debug_section ((enum dwarf_section_display_enum) i,
+					 section, filedata))
+	  debug_displays[i].display (sec, filedata);
+	break;
+      }
+
+  return true;
+}
+
+/* Fjalar's version of process_section_contents.  It displays each
+   debugging section of FILEDATA whose dump was requested, which harvests
+   its contents.  Fjalar requests no other dump.  It returns false if a
+   section that it displayed has the NOBITS type, or if a dump was requested
+   for a section that does not exist.  */
+static bool
+fjalar_process_section_contents (Filedata * filedata)
+{
+  Elf_Internal_Shdr * section;
+  unsigned int i;
+  bool res = true;
+
+  if (! do_dump)
+    return true;
+
+  initialise_dumps_byname (filedata);
+
+  for (i = 0, section = filedata->section_headers;
+       i < filedata->file_header.e_shnum && i < filedata->dump.num_dump_sects;
+       i++, section++)
+    {
+      dump_type dump = filedata->dump.dump_sects[i];
+
+      if (filedata->is_separate && ! process_links)
+	dump &= DEBUG_DUMP;
+
+      if (dump & DEBUG_DUMP)
+	{
+	  if (! fjalar_display_debug_section (section, filedata))
+	    res = false;
+	}
+    }
+
+  if (! filedata->is_separate)
+    {
+      /* Check to see if the user requested a
+	 dump of a section that does not exist.  */
+      for (; i < filedata->dump.num_dump_sects; i++)
+	if (filedata->dump.dump_sects[i])
+	  {
+	    warn (_("Section %d was not dumped because it does not exist!\n"), i);
+	    res = false;
+	  }
+    }
+
+  return res;
+}
 
 static bool
 fjalar_process_file (const char * file_name)
@@ -140,7 +300,7 @@ fjalar_process_file (const char * file_name)
 //  res = false;
 
   // FJALAR_DPRINTF("before process_section_contents()\n");
-  if (! process_section_contents (filedata))
+  if (! fjalar_process_section_contents (filedata))
     res = false;
 
 //  Fjalar does not need the notes info (do_notes always = 0).

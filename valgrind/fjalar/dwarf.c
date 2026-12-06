@@ -115,34 +115,6 @@ separate_info * first_separate_info = NULL;
 
 unsigned int eh_addr_size;
 
-// Fjalar code
-
-// Symbolic constants for the display attribute routines (markro)
-//   Second pass through attributes in process_debug_info?
-#define PASS_1            0
-#define PASS_2            1
-//   OK for typedata to harvest this data?
-#define DO_NOT_HARVEST    0
-#define OK_TO_HARVEST     1
-// Number of relevant entries to record in the dwarf_entry array
-unsigned long num_relevant_entries = 0;
-
-// The address that a linker writes into .debug_loc (and .debug_ranges) in
-// place of a relocation against a section it discarded, such as the copy of
-// an inlinable function that lost out to an identical copy in another
-// compilation unit.  The value 0 cannot serve as that marker, because a
-// pair of zero addresses terminates a location list; a linker uses 1
-// instead.
-#define TOMBSTONE_ADDRESS 1
-
-// Used to skip unneeded dwarf entries.  While ignore_die_entries is true,
-// ignore_die_level holds the level of the DIE whose subtree is being
-// skipped; skipping ends when that subtree's terminating null entry is seen.
-static int ignore_die_level;
-static bool ignore_die_entries;
-
-// end Fjalar code
-
 int do_debug_info;
 int do_debug_abbrevs;
 int do_debug_lines;
@@ -492,7 +464,6 @@ read_leb128 (unsigned char *data,
 typedef struct State_Machine_Registers
 {
   dwarf_vma address;
-  dwarf_vma last_address; // added for Fjalar
   unsigned int view;
   unsigned int file;
   unsigned int line;
@@ -1294,36 +1265,17 @@ decode_location_expression (unsigned char * data,
   while (data < end)
     {
       op = *data++;
-
-      if(ll) {
-	/* Fjalar records the first two operations for
-	   frame_base_of_location_expression.  */
-	if (ll->num_ops == 0) {
-	  ll->first_atom = op;
-	} else if (ll->num_ops == 1) {
-	  ll->second_atom = op;
-	}
-	ll->atom = op; ll->num_ops++;
-      }
-
-      /* An op that Fjalar's evaluator cannot apply, such as an unreadable register,
-	 DW_OP_stack_value, or DW_OP_plus (the evaluator has no operand
-	 stack), makes a formal parameter's location unreadable.
-	 DW_OP_piece is handled below.  */
-      if (ok_to_harvest && location_op_kind_of (op) == LOC_OP_UNSUPPORTED)
-	harvest_formal_param_location_unsupported (entry);
+      fjalar_record_location_op (ok_to_harvest, entry, ll, op);
 
       switch (op)
 	{
 	case DW_OP_addr:
 	  SAFE_BYTE_GET_AND_INC (uvalue, data, pointer_size, end);
-	  if (ok_to_harvest)
-	    harvest_variable_addr_value(entry, uvalue);
+	  if (ok_to_harvest) harvest_variable_addr_value (entry, uvalue);
 	  printf ("DW_OP_addr: %s", dwarf_vmatoa ("x", uvalue));
 	  break;
 	case DW_OP_deref:
-	  if (ok_to_harvest)
-	    harvest_formal_param_location_atom(entry, op, 0);
+	  if (ok_to_harvest) harvest_formal_param_location_atom (entry, op, 0);
 	  printf ("DW_OP_deref");
 	  break;
 	case DW_OP_const1u:
@@ -1368,9 +1320,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_consts:
 	  READ_SLEB (svalue, data, end);
-	  if (ll && ll->num_ops == 2) { // fjalar code
-	    ll->second_operand = svalue;
-	  }
+	  if (ll && ll->num_ops == 2) ll->second_operand = svalue;
 	  printf ("DW_OP_consts: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_dup:
@@ -1427,11 +1377,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_plus_uconst:
 	  READ_ULEB (uvalue, data, end);
-	  if (ok_to_harvest) {
-	    harvest_formal_param_location_atom(entry, op, uvalue);
-	    harvest_data_member_location(entry, uvalue);
-	  }
-
+	  if (ok_to_harvest) fjalar_harvest_plus_uconst (entry, uvalue);
 	  printf ("DW_OP_plus_uconst: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_shl:
@@ -1540,8 +1486,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_reg29:
 	case DW_OP_reg30:
 	case DW_OP_reg31:
-	  if (ok_to_harvest)
-	    harvest_formal_param_location_atom(entry, op, 0);
+	  if (ok_to_harvest) harvest_formal_param_location_atom (entry, op, 0);
 	  printf ("DW_OP_reg%d (%s)", op - DW_OP_reg0,
 		  regname (op - DW_OP_reg0, 1));
 	  break;
@@ -1579,12 +1524,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_breg30:
 	case DW_OP_breg31:
 	  READ_SLEB (svalue, data, end);
-	  if (ll)
-	    ll->atom_offset = svalue;
-	  if (ok_to_harvest) {
-	    harvest_local_var_offset(entry, svalue, (op - DW_OP_breg0));
-	    harvest_formal_param_location_atom(entry, op, svalue);
-	  }
+	  fjalar_record_offset_op (ok_to_harvest, entry, ll, op, svalue, op - DW_OP_breg0);
 	  printf ("DW_OP_breg%d (%s): %s", op - DW_OP_breg0,
 		  regname (op - DW_OP_breg0, 1), dwarf_vmatoa ("d", svalue));
 	  break;
@@ -1597,12 +1537,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_fbreg:
 	  need_frame_base = 1;
 	  READ_SLEB (svalue, data, end);
-	  if (ll)
-	    ll->atom_offset = svalue;
-	  if (ok_to_harvest) {
-	    harvest_local_var_offset(entry, svalue, -1);
-	    harvest_formal_param_location_atom(entry, op, svalue);
-	  }
+	  fjalar_record_offset_op (ok_to_harvest, entry, ll, op, svalue, -1);
 	  printf ("DW_OP_fbreg: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_bregx:
@@ -1614,19 +1549,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_piece:
 	  READ_ULEB (uvalue, data, end);
-	  /* Fjalar can read a location that consists of one piece, if that
-	     piece is the whole parameter; extractOneFormalParameterVar
-	     checks the size and that the piece has a location (a piece with
-	     no preceding op is optimized out).  A piece that is not the
-	     last op means that the parameter is split.  A piece of size 0
-	     covers no bytes.  */
-	  if (ok_to_harvest)
-	    {
-	      if (data == end && uvalue != 0)
-		harvest_formal_param_location_piece (entry, uvalue);
-	      else
-		harvest_formal_param_location_unsupported (entry);
-	    }
+	  if (ok_to_harvest) fjalar_harvest_piece (entry, uvalue, data == end);
 	  printf ("DW_OP_piece: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_deref_size:
@@ -2526,24 +2449,6 @@ display_discr_list (unsigned long          form,
     printf (")(unsigned)");
 }
 
-// start of Fjalar code
-// Returns true if the value of an attribute with the given form is a
-// location list offset or index.
-static bool
-is_location_list_form (unsigned long attribute, unsigned long form,
-		       int dwarf_version)
-{
-  if (form == DW_FORM_sec_offset || form == DW_FORM_loclistx)
-    return true;
-  // Before DWARF 4, DW_FORM_data4 and DW_FORM_data8 may be either a
-  // location list offset or a constant.  A member's offset does not
-  // vary with the program counter, so treat it as a constant.
-  return (dwarf_version < 4
-	  && (form == DW_FORM_data4 || form == DW_FORM_data8)
-	  && attribute != DW_AT_data_member_location);
-}
-// end of Fjalar code
-
 static unsigned char *
 read_and_display_attr_value (unsigned long           attribute,
 			     unsigned long           form,
@@ -2569,9 +2474,7 @@ read_and_display_attr_value (unsigned long           attribute,
   dwarf_vma uvalue_hi = 0;
   unsigned char *block_start = NULL;
   unsigned char *orig_data = data;
-
-  int ok_to_harvest = !ignore_die_entries && pass2
-                      && entry_is_listening_for_attribute(entry, attribute);  // false if entry is null
+  int ok_to_harvest = fjalar_ok_to_harvest (entry, attribute, pass2);
 
   if (data > end || (data == end && form != DW_FORM_flag_present))
     {
@@ -2726,41 +2629,15 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_FORM_ref4:
     case DW_FORM_ref_sup4:
     case DW_FORM_ref_udata:
-      if (ok_to_harvest)
-      {
-         if (DW_AT_type == attribute) {
-            harvest_type_value(entry, uvalue + cu_offset);
-         }
-         if (DW_AT_sibling == attribute) {
-            harvest_sibling(entry, uvalue + cu_offset);
-         }
-         if (DW_AT_specification == attribute) {
-            harvest_specification_value(entry, uvalue + cu_offset);
-         }
-         if (DW_AT_abstract_origin == attribute) {
-            harvest_abstract_origin_value(entry, uvalue + cu_offset);
-         }
-      }
+      if (ok_to_harvest) fjalar_harvest_reference (entry, attribute, uvalue + cu_offset);
       if (!do_loc)
 	printf ("%c<0x%s>", delimiter, dwarf_vmatoa ("x", uvalue + cu_offset));
       break;
 
     case DW_FORM_data4:
-      if (ok_to_harvest) {
-         if (dwarf_version > 3) {
-            harvest_ordinary_unsigned_value(entry, attribute, uvalue);
-         } else {
-            harvest_address_value(entry, attribute, uvalue);
-         }
-      }
-      if (!do_loc)
-	printf ("%c0x%s", delimiter, dwarf_vmatoa ("x", uvalue));
-      break;
-
     case DW_FORM_addr:
     case DW_FORM_sec_offset:
-      if (ok_to_harvest)
-         harvest_address_value(entry, attribute, uvalue);
+      if (ok_to_harvest) fjalar_harvest_address_or_constant (entry, attribute, form, uvalue, dwarf_version);
       if (!do_loc)
 	printf ("%c0x%s", delimiter, dwarf_vmatoa ("x", uvalue));
       break;
@@ -2770,11 +2647,15 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_FORM_data1:
     case DW_FORM_data2:
     case DW_FORM_sdata:
-    case DW_FORM_udata:
-      if (ok_to_harvest)
-         harvest_ordinary_unsigned_value(entry, attribute, uvalue);
+      if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, uvalue);
       if (!do_loc)
 	printf ("%c%s", delimiter, dwarf_vmatoa ("d", uvalue));
+      break;
+
+    case DW_FORM_udata:
+      if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, uvalue);
+      if (!do_loc)
+	printf ("%c%s", delimiter, dwarf_vmatoa ("u", uvalue));
       break;
 
     case DW_FORM_implicit_const:
@@ -2790,9 +2671,7 @@ read_and_display_attr_value (unsigned long           attribute,
 	  dwarf_vma utmp = uvalue;
 	  if (form == DW_FORM_ref8)
 	    utmp += cu_offset;
-      if (ok_to_harvest)
-         harvest_ordinary_unsigned_value(entry, attribute, utmp);
-
+	  if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, utmp);
 	  printf ("%c0x%s", delimiter, dwarf_vmatoa ("x", utmp));
 	}
       break;
@@ -2806,11 +2685,8 @@ read_and_display_attr_value (unsigned long           attribute,
       break;
 #endif // This code is not needed for Fjalar.
 
-    // DW_AT_name/DW_AT_comp_dir can be a string, or an indirect string ... (see below)
-    // also used for DW_AT_producer by Fjalar
     case DW_FORM_string:
-      if (ok_to_harvest)
-         harvest_string(entry, attribute, (const char*)data);
+      if (ok_to_harvest) harvest_string (entry, attribute, (const char *) data);
       if (!do_loc)
 	printf ("%c%.*s", delimiter, (int) (end - data), data);
       data += strnlen ((char *) data, end - data);
@@ -2856,24 +2732,19 @@ read_and_display_attr_value (unsigned long           attribute,
       goto do_block;
 
     case DW_FORM_strp:
-      {
-      const char* ind_str = (const char*)fetch_indirect_string (uvalue);  // added cast to remove warning
-      if (ok_to_harvest) {
-	harvest_string(entry, attribute, ind_str);
-      }
+      if (ok_to_harvest) harvest_string (entry, attribute, (const char *) fetch_indirect_string (uvalue));
       if (!do_loc)
 	{
 	  if (do_wide)
 	    /* We have already displayed the form name.  */
 	    printf (_("%c(offset: 0x%s): %s"), delimiter,
 		    dwarf_vmatoa ("x", uvalue),
-		    ind_str);
+		    fetch_indirect_string (uvalue));
 	  else
 	    printf (_("%c(indirect string, offset: 0x%s): %s"), delimiter,
 		    dwarf_vmatoa ("x", uvalue),
-		    ind_str);
+		    fetch_indirect_string (uvalue));
 	}
-      }
       break;
 
     case DW_FORM_line_strp:
@@ -3080,7 +2951,7 @@ read_and_display_attr_value (unsigned long           attribute,
 	case DW_AT_GNU_call_site_target_clobbered:
 	  // start of Fjalar code
 	  // Fjalar reads location lists only for compilation units before
-	  // DWARF 5 (see display_debug_loc), so it records no others.
+	  // DWARF 5 (see fjalar_display_debug_loc), so it records no others.
 	  if (dwarf_version < 5
 	      && is_location_list_form (attribute, form, dwarf_version))
 	  // end of Fjalar code
@@ -3276,6 +3147,7 @@ read_and_display_attr_value (unsigned long           attribute,
 
   if (do_loc || attribute == 0)
     return data;
+  fjalar_harvest_attribute (entry, ok_to_harvest, attribute, uvalue);
 
   /* For some attributes we can display further information.  */
   switch (attribute)
@@ -3438,15 +3310,9 @@ read_and_display_attr_value (unsigned long           attribute,
       printf ("\t");
       switch (uvalue)
 	{
-	case DW_ACCESS_public:		printf ("(public)");
-          if (ok_to_harvest) harvest_accessibility(entry, DW_ACCESS_public);
-          break;
-	case DW_ACCESS_protected:	printf ("(protected)");
-          if (ok_to_harvest) harvest_accessibility(entry, DW_ACCESS_protected);
-          break;
-	case DW_ACCESS_private:		printf ("(private)");
-          if (ok_to_harvest) harvest_accessibility(entry, DW_ACCESS_private);
-	  break;
+	case DW_ACCESS_public:		printf ("(public)"); break;
+	case DW_ACCESS_protected:	printf ("(protected)"); break;
+	case DW_ACCESS_private:		printf ("(private)"); break;
 	default:
 	  printf (_("(unknown accessibility)"));
 	  break;
@@ -3620,40 +3486,12 @@ read_and_display_attr_value (unsigned long           attribute,
 							cu_offset,
 							section, pass2, ok_to_harvest, entry, ll);
 	  printf (")");
-          // Other attributes of a function, such as DW_AT_static_link,
-          // must not overwrite its frame base.
-          if (ok_to_harvest && attribute == DW_AT_frame_base) {
-              // frame base expression
-              harvest_frame_base_expression(entry, ll);
-          }
-          VG_(free) (ll);
+	  fjalar_harvest_frame_base_expression (entry, ok_to_harvest, attribute, ll);
 	  if (need_frame_base && !have_frame_base)
 	    printf (_(" [without DW_AT_frame_base]"));
 	}
-      else if (form != DW_FORM_loclistx  // only in dwarf 5
-	       && is_location_list_form (attribute, form, dwarf_version))  // Fjalar
-	{
-          if (ok_to_harvest) {
-              if (attribute == DW_AT_frame_base) {
-                // frame base location list
-                harvest_frame_base(entry, DW_OP_list, uvalue);
-              }
-              if (attribute == DW_AT_location)
-                harvest_formal_param_location_list(entry, uvalue);
-          }
-          printf ("(");
-          printf ("location list");
-          printf (")");
-	}
-      break;
-
-    case DW_AT_stmt_list:
-      harvest_stmt_list(entry, uvalue);
-
-      break;
-
-    case DW_AT_decl_file:
-      harvest_decl_file(entry, uvalue);
+      else
+	fjalar_display_location_list_attribute (entry, ok_to_harvest, attribute, form, uvalue, dwarf_version);
       break;
 
     case DW_AT_data_bit_offset:
@@ -3825,9 +3663,6 @@ process_debug_info (struct dwarf_section * section,
   unsigned char *section_begin;
   unsigned int unit;
   unsigned int num_units = 0;
-  // used by Fjalar while setting up dwarf_entry_array
-  unsigned long idx = 0;
-  compile_unit* cur_comp_unit = NULL;
   FJALAR_DWARF_SET_LOADING (do_loc);
 
   /* First scan the section to get the number of comp units.
@@ -4228,10 +4063,7 @@ process_debug_info (struct dwarf_section * section,
       level = 0;
       last_level = level;
       saved_level = -1;
-      // start of Fjalar code
-      ignore_die_level = -1;
-      ignore_die_entries = false;
-      // end of Fjalar code
+      fjalar_start_unit ();
       while (tags < start)
 	{
 	  unsigned long abbrev_number;
@@ -4239,11 +4071,6 @@ process_debug_info (struct dwarf_section * section,
 	  abbrev_entry *entry;
 	  abbrev_attr *attr;
 	  int do_printing = 1;
-          // used by Fjalar while setting up dwarf_entry_array
-          unsigned long temp_ID;
-	  unsigned long temp_tag_name;
-	  dwarf_entry *dwarf_entry_item;
-          unsigned char *orig_tags = tags;
 
 	  die_offset = tags - section_begin;
 
@@ -4272,15 +4099,7 @@ process_debug_info (struct dwarf_section * section,
 			level, die_offset);
 
 	      --level;
-
-              // start of Fjalar code
-              // See if we are done processing the children of a DIE item we want to ignore.
-              if (level == ignore_die_level) {
-                  ignore_die_level = -1;
-                  ignore_die_entries = false;
-              }
-              // end of Fjalar code
-
+	      fjalar_end_children (level);
 	      if (level < 0)
 		{
 		  static unsigned num_bogus_warns = 0;
@@ -4359,61 +4178,8 @@ process_debug_info (struct dwarf_section * section,
 	      /* Assuming that there is no DW_AT_frame_base.  */
 	      have_frame_base = 0;
 	      break;
-
-            // start of Fjalar code
-            // tag_is_relevant_entry ignores inlined subroutines, but we
-            // need to ignore any children (formal_parameters and ?) as well.
-	    case DW_TAG_inlined_subroutine:
-	      need_base_address = 0;
-              // Do not reset the level if we are already within an ignored
-              // subtree; the outer subtree's level is the one that ends the skip.
-	      if (!ignore_die_entries && entry->children) {
-                ignore_die_level = level;
-                ignore_die_entries = true;
-              }
-	      break;
-            // end of Fjalar code
 	    }
-
-          // start of Fjalar code
-
-          if (!do_loc && num_relevant_entries > 0) {
-            temp_ID = (unsigned long) (orig_tags - section_begin);
-            temp_tag_name = entry->tag;
-            if (!ignore_die_entries && tag_is_relevant_entry(entry->tag)) {
-              // This is where all the action takes place
-              // store the info. as a dwarf_entry struct in dwarf_entry_array
-
-              // Fill the ID and tag_name fields:
-              dwarf_entry_array[idx].ID = temp_ID;
-              dwarf_entry_array[idx].tag_name = temp_tag_name;
-
-              // Fill the level field:
-              dwarf_entry_array[idx].level = level;
-
-              // Initialize the entry_ptr based on tag_name
-              initialize_dwarf_entry_ptr(&dwarf_entry_array[idx]);
-
-              if(tag_is_compile_unit(temp_tag_name)) {
-                cur_comp_unit = dwarf_entry_array[idx].entry_ptr;
-                add_comp_unit(cur_comp_unit);
-              }
-              dwarf_entry_array[idx].comp_unit = cur_comp_unit;
-              dwarf_entry_item = &dwarf_entry_array[idx];
-              idx++;
-            } else {
-              dwarf_entry_item = NULL;
-            }
-          }
-
-          // if first call; count number of dwarf entries needed
-          if (do_loc) {
-            if (!ignore_die_entries && tag_is_relevant_entry(entry->tag)) {
-              num_relevant_entries++;
-            }
-          }
-
-          // end of Fjalar code
+	  dwarf_entry *dwarf_entry_item = fjalar_record_die (entry->tag, entry->children, level, die_offset, do_loc);
 
 	  debug_info *debug_info_p =
 	    (debug_information && unit < alloc_num_debug_info_entries)
@@ -4491,24 +4257,7 @@ process_debug_info (struct dwarf_section * section,
 	num_debug_info_entries = num_units;
     }
 
-  // start of Fjalar code
-
-  if (do_loc) {
-    FJALAR_DPRINTF ("Number of relevant entries: %lu\n\n", num_relevant_entries);
-    // Construct the global dwarf_entry array
-    dwarf_entry_array_size = num_relevant_entries;
-    initialize_dwarf_entry_array(num_relevant_entries);
-    initialize_compile_unit_array(num_units);
-  } else if (num_relevant_entries) {
-    // Now that all of the entries are in the array, finish initializing
-    // it by creating various links and filling in all dwarf_entry fields
-    finish_dwarf_entry_array_init();
-    // we only want to initialize once, so use counter as flag
-    num_relevant_entries = 0;
-  }
-
-  // end of Fjalar code
-
+  fjalar_debug_info_end (do_loc, num_units);
   if (!do_loc)
     printf ("\n");
 
@@ -4863,12 +4612,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 {
   unsigned char *start = section->start;
   int verbose_view = 0;
-  // start of Fjalar code
-  int dir_table_index;
-  unsigned int cur_line_offset = 0;
-  XArray* dir_table  = NULL;
-  XArray* file_table = NULL;
-  // end of Fjalar code
 
   introduce (section, true);
 
@@ -4879,13 +4622,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
       unsigned char *standard_opcodes;
       unsigned char *end_of_sequence;
       int i;
-
-      // start of Fjalar code
-      cur_line_offset = data - start;
-      dir_table = VG_(newXA) (VG_(malloc), "display_debug_lines.0", VG_(free), sizeof(char *));
-      dir_table_index = 0;
-      file_table = VG_(newXA) (VG_(malloc), "display_debug_lines.1", VG_(free), sizeof(char *));
-      // end of Fjalar code
+      fjalar_start_line_table (data - start);
 
       if (startswith (section->name, ".debug_line.")
 	  /* Note: the following does not apply to .debug_line.dwo sections.
@@ -4993,10 +4730,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		  while (data < end && *data != 0)
 		    {
 		      printf ("  %d\t%.*s\n", ++last_dir_entry, (int) (end - data), data);
-		      // start of Fjalar code
-		      VG_(addToXA)(dir_table, &data);
-		      dir_table_index++;
-		      // end of Fjalar code
+		      fjalar_record_dir_name (data);
 
 		      data += strnlen ((char *) data, end - data);
 		      if (data < end)
@@ -5026,47 +4760,20 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		      unsigned char *name;
 		      dwarf_vma val;
 
-                      // start of Fjalar code
-                      unsigned long dir_index = 0;
-                      char* full_name = NULL;
-                      char* file_name = NULL;
-                      char* dir_name  = NULL;
-                      unsigned int dir_name_len = 0;
-                      unsigned int full_name_len = 0;
-                      // end of Fjalar code
-
 		      printf ("  %d\t", ++state_machine_regs.last_file_entry);
-		      file_name = (char*)data;  // fjalar code
+		      name = data;
 		      data += strnlen ((char *) data, end - data);
 		      if (data < end)
 			data++;
 
-		      READ_ULEB (dir_index, data, end);
-		      printf ("%s\t", dwarf_vmatoa ("u", dir_index));
-
-                      // start of Fjalar code
-                      // dir_index == 0 implies
-                      // base directory
-                      if(dir_index > 0) {
-                          dir_name = *(char **)VG_(indexXA)(dir_table, dir_index - 1);
-                          dir_name_len = VG_(strlen)(dir_name);
-                      }
-                      full_name_len =  VG_(strlen)(file_name) + dir_name_len + 1 + 1;
-                      full_name = VG_(calloc)("debug_display_lines.2", 1, full_name_len);
-                      VG_(strncpy)(full_name, "", full_name_len);
-                      if(dir_name) {
-                          VG_(strcat)(full_name, dir_name);
-                          VG_(strcat)(full_name, "/");
-                      }
-                      VG_(strcat)(full_name, file_name);
-                      VG_(addToXA)(file_table, &full_name);
-                      // end of FJalar code
-
+		      READ_ULEB (val, data, end);
+		      printf ("%s\t", dwarf_vmatoa ("u", val));
+		      fjalar_record_file_name (name, val);
 		      READ_ULEB (val, data, end);
 		      printf ("%s\t", dwarf_vmatoa ("u", val));
 		      READ_ULEB (val, data, end);
 		      printf ("%s\t", dwarf_vmatoa ("u", val));
-		      printf ("%.*s\n", (int)(end - (unsigned char*)file_name), file_name);
+		      printf ("%.*s\n", (int)(end - name), name);
 
 		      if (data >= end)
 			{
@@ -5075,7 +4782,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			}
 		    }
 		}
-		harvest_file_name_table(cur_line_offset, file_table);  // added for Fjalar
+		fjalar_end_file_name_table ();
 
 	      /* Skip the NUL at the end of the table.  */
 	      if (data < end)
@@ -5141,14 +4848,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 			      verbose_view && addrdelta
 			      ? _(" (reset view)") : "");
 		    }
-
-		  // start of Fjalar code
-		  genputtable(next_line_addr,
-			      (void *)(ptrdiff_t)state_machine_regs.last_address,
-			      (void *)(ptrdiff_t)state_machine_regs.address);
-		  state_machine_regs.last_address = state_machine_regs.address;
-		  // end of Fjalar code
-
+		  fjalar_record_line_advance (state_machine_regs.address);
 		  adv = (op_code % linfo.li_line_range) + linfo.li_line_base;
 		  state_machine_regs.line += adv;
 		  printf (_(" and Line by %s to %d"),
@@ -5175,32 +4875,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		    else
 		      putchar ('\n');
 		    state_machine_regs.view++;
-		    
-		    // start of Fjalar code
-		    // Copy means to add another row to the state table.
-		    // This means we need to add another entry to the next_line_addrr
-		    // collection.  (markro)
-		    // However, there seems to be a bug in gcc that emits a 'copy'
-		    // even if the address has not advanced.  According to the
-		    // DWARF spec, the addresses may only increase.  Hence, we
-		    // need to check for this case and skip the copy if so.
-		    // (markro 11/04/2014)
-		    // It turns out that some uses of template classes can cause
-		    // gcc to make the 'next' address actually be prior to the
-		    // current address.  We need to skip this copy too.
-		    // (markro 11/12/2014)
-
-		    if (state_machine_regs.last_address < state_machine_regs.address) {
-		    genputtable(next_line_addr,
-			       (void *)(ptrdiff_t)state_machine_regs.last_address,
-			       (void *)(ptrdiff_t)state_machine_regs.address);
-		    // if (fjalar_debug_dump) printf (_("  call genputtable %p %s %s\n"), next_line_addr,
-			   // dwarf_vmatoa ("x", state_machine_regs.last_address),
-			   // dwarf_vmatoa ("x", state_machine_regs.address));
-		    }
-		    state_machine_regs.last_address = state_machine_regs.address;
-		    // end of Fjalar code
-
+		    fjalar_record_line_copy (state_machine_regs.address);
 		    break;
 
 		  case DW_LNS_advance_pc:
@@ -5237,17 +4912,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 				verbose_view && addrdelta
 				? _(" (reset view)") : "");
 		      }
-
-		    // start of Fjalar code
-		    genputtable(next_line_addr,
-				(void *)(ptrdiff_t)state_machine_regs.last_address,
-				(void *)(ptrdiff_t)state_machine_regs.address);
-		    // if (fjalar_debug_dump) printf (_("  call genputtable %p %s %s\n"), next_line_addr,
-			// dwarf_vmatoa ("x", state_machine_regs.last_address),
-			// dwarf_vmatoa ("x", state_machine_regs.address));
-		    state_machine_regs.last_address = state_machine_regs.address;
-		    // end of Fjalar code
-
+		    fjalar_record_line_advance (state_machine_regs.address);
 		    break;
 
 		  case DW_LNS_advance_line:
@@ -5318,15 +4983,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 				verbose_view && addrdelta
 				? _(" (reset view)") : "");
 		      }
-
-		    // start of Fjalar code
-		    // It turns out that more often that not DW_LNS_const_add_pc advances to an
-		    // illegal instruction address.  It is a single byte opcode (designed to save
-		    // space) that advances the pc by a fixed amount (17 bytes on x86-64). I believe
-		    // it is always followed by special opcode that sets the pc correctly.  (markro)
-		    // Hence, we set the current address (above), but do nothing else.
-		    // end of Fjalar code
-
 		    break;
 
 		  case DW_LNS_fixed_advance_pc:
@@ -5336,16 +4992,7 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		    printf (_("  Advance PC by fixed size amount %s to 0x%s\n"),
 			    dwarf_vmatoa ("u", uladv),
 			    dwarf_vmatoa ("x", state_machine_regs.address));
-
-		    // start of Fjalar code
-		    genputtable(next_line_addr,
-				(void *)(ptrdiff_t)state_machine_regs.last_address,
-				(void *)(ptrdiff_t)state_machine_regs.address);
-		    // if (fjalar_debug_dump) printf (_("  call genputtable %p %s %s\n"), next_line_addr,
-			// dwarf_vmatoa ("x", state_machine_regs.last_address),
-			// dwarf_vmatoa ("x", state_machine_regs.address));
-		    state_machine_regs.last_address = state_machine_regs.address;
-		    // end of Fjalar code
+		    fjalar_record_line_advance (state_machine_regs.address);
 		    /* Do NOT reset view.  */
 		    break;
 
@@ -5377,7 +5024,6 @@ display_debug_lines_raw (struct dwarf_section *  section,
 		  }
 	    }
 	  putchar ('\n');
-          VG_(deleteXA)(dir_table);  // added for Fjalar
 	}
     }
 
@@ -6980,11 +6626,6 @@ display_loc_list (struct dwarf_section *section,
   dwarf_vma end;
   unsigned short length;
   int need_frame_base;
-  // start of Fjalar code
-  // True when the location list's current base address is a tombstone; see
-  // the use of TOMBSTONE_ADDRESS below.
-  bool base_address_is_tombstone = false;
-  // end of Fjalar code
 
   if (debug_info_entry >= num_debug_info_entries)
     {
@@ -7044,9 +6685,7 @@ display_loc_list (struct dwarf_section *section,
           && !is_max_address (end, pointer_size))
 	{
 	  base_address = end;
-	  // start of Fjalar code
-	  base_address_is_tombstone = (end == TOMBSTONE_ADDRESS);
-	  // end of Fjalar code
+	  fjalar_record_loc_list_base_address (end);
 	  print_dwarf_vma (begin, pointer_size);
 	  print_dwarf_vma (end, pointer_size);
 	  printf (_("(base address)\n"));
@@ -7086,13 +6725,7 @@ display_loc_list (struct dwarf_section *section,
       print_dwarf_vma (begin + base_address, pointer_size);
       print_dwarf_vma (end + base_address, pointer_size);
 
-      // start of Fjalar code
-      location_list* ll = VG_(calloc)("dwarf.c: display_loc_list", sizeof(location_list), 1);
-      ll->offset = offset;
-      ll->begin = begin + base_address;
-      ll->end = end + base_address;
-      // end of Fjalar code
-
+      location_list *ll = fjalar_new_loc_list_entry (offset, begin + base_address, end + base_address);
       putchar ('(');
       need_frame_base = decode_location_expression (start,
 						    pointer_size,
@@ -7113,16 +6746,7 @@ display_loc_list (struct dwarf_section *section,
 
       putchar ('\n');
 
-      // start of Fjalar code
-      // A tombstone base address means that this entry describes code that
-      // the linker discarded, so the entry's addresses are meaningless.
-      if (base_address_is_tombstone) {
-        // harvest_location_list_entry takes ownership of ll; free it otherwise.
-        VG_(free) (ll);
-      } else {
-        harvest_location_list_entry(ll, offset);
-      }
-      // end of Fjalar code
+      fjalar_harvest_loc_list_entry (ll, offset);
       start += length;
     }
 
@@ -7531,97 +7155,6 @@ loc_offsets_compar (const void *ap, const void *bp)
 
   return ret;
 }
-
-#endif // This code is not needed for Fjalar.
-
-// Comparison function for VG_(ssort) on location list offsets.
-static Int
-compare_loc_offsets (const void *a, const void *b)
-{
-  dwarf_vma va = *(const dwarf_vma *) a;
-  dwarf_vma vb = *(const dwarf_vma *) b;
-  return (va > vb) - (va < vb);
-}
-
-// The body of this routine has been modified for Fjalar to be much simpler.
-// It reads each location list at an offset that a DW_AT_location (or similar)
-// attribute names, ignoring anything else in the section, such as the
-// location view pairs (DW_AT_GNU_locviews) that GCC emits for optimized code.
-// Also we do not support Dwarf 5 debug_loclists:  this routine reads only
-// the .debug_loc section, and only for compilation units before DWARF 5.
-static int
-display_debug_loc (struct dwarf_section *section, void *file)
-{
-  unsigned char *start, *vstart = NULL;
-  unsigned long bytes;
-  unsigned char *section_begin = section->start;
-  unsigned int i;
-  unsigned int j;
-  bytes = section->size;
-  bool is_loclists = VG_(strstr) (section->name, "debug_loclists") != NULL;
-
-  if (bytes == 0) {
-      FJALAR_DPRINTF (_("\nThe %s section is empty.\n"), section->name);
-      return 0;
-  }
-
-  if (load_debug_info (file) == 0) {
-      warn (_("Unable to load/parse the .debug_info section, so cannot interpret the %s section.\n"),
-	    section->name);
-      return 0;
-  }
-
-  if (is_loclists) {
-      FJALAR_DPRINTF (_("\nFjalar does not read the %s section.\n"), section->name);
-      return 1;
-  }
-
-      printf (_("Contents of the .debug_loc section:\n\n"));
-      printf (_("    Offset   Begin    End      Expression\n"));
-
-  for (i = 0; i < num_debug_info_entries; i++) {
-      unsigned long base_address = debug_information [i].base_address;
-      unsigned int num_loc_offsets = debug_information [i].num_loc_offsets;
-      dwarf_vma *loc_offsets;
-
-      // A DWARF 5 compilation unit's location lists are in .debug_loclists.
-      if (num_loc_offsets == 0 || debug_information [i].dwarf_version >= 5)
-        continue;
-
-      // Several attributes may name the same location list; read it once.
-      // Sort a copy, because debug_information [i].loc_offsets is in
-      // attribute order.
-      loc_offsets = (dwarf_vma *) xcmalloc (num_loc_offsets, sizeof (*loc_offsets));
-      VG_(memcpy) (loc_offsets, debug_information [i].loc_offsets,
-                   num_loc_offsets * sizeof (*loc_offsets));
-      VG_(ssort) (loc_offsets, num_loc_offsets, sizeof (*loc_offsets),
-                  compare_loc_offsets);
-
-      for (j = 0; j < num_loc_offsets; j++) {
-          unsigned long offset = loc_offsets [j];
-
-          if (j > 0 && offset == loc_offsets [j - 1])
-            continue;
-
-          if (offset >= bytes)
-            {
-              warn (_("Offset 0x%lx is bigger than .debug_loc section size.\n"),
-                    offset);
-              continue;
-            }
-
-          start = section_begin + offset;
-          display_loc_list (section, &start, i, offset, base_address, &vstart, 0);
-      }
-
-      VG_(free) (loc_offsets);
-  }
-
-      putchar ('\n');
-  return 1;
-}
-
-#if 0 // The original version of display_debug_loc
 
 static int
 display_offset_entry_loclists (struct dwarf_section *section)
@@ -8107,7 +7640,7 @@ display_debug_loc (struct dwarf_section *section, void *file)
   return 1;
 }
 
-#endif // The original version of display_debug_loc
+#endif // This code is not needed for Fjalar.
 
 static int
 display_debug_str (struct dwarf_section *section,
@@ -8170,9 +7703,7 @@ display_debug_str (struct dwarf_section *section,
 static int
 display_debug_info (struct dwarf_section *section, void *file)
 {
-  // Fjalar needs two passes to process the debug_info.
-  // load_debug_info does the first.
-  load_debug_info (file);
+  load_debug_info (file); /* The first of Fjalar's two passes.  */
   return process_debug_info (section, file, section->abbrev_sec, false, false);
 }
 
@@ -12999,8 +12530,8 @@ struct dwarf_section_display debug_displays[] =
   { { ".debug_macro",	    ".zdebug_macro",	     ".dwmac",	 NO_ABBREVS },	    display_debug_not_supported, NULL,		false },
   { { ".debug_str",	    ".zdebug_str",	     ".dwstr",	 NO_ABBREVS },	    display_debug_str,	    &do_debug_str,	false },
   { { ".debug_line_str",    ".zdebug_line_str",	     "",	 NO_ABBREVS },	    display_debug_str,	    &do_debug_str,	false },
-  { { ".debug_loc",	    ".zdebug_loc",	     ".dwloc",	 NO_ABBREVS },	    display_debug_loc,	    &do_debug_loc,	true },
-  { { ".debug_loclists",    ".zdebug_loclists",	     "",	 NO_ABBREVS },	    display_debug_loc,	    &do_debug_loc,	true },
+  { { ".debug_loc",	    ".zdebug_loc",	     ".dwloc",	 NO_ABBREVS },	    fjalar_display_debug_loc,	    &do_debug_loc,	true },
+  { { ".debug_loclists",    ".zdebug_loclists",	     "",	 NO_ABBREVS },	    fjalar_display_debug_loc,	    &do_debug_loc,	true },
   { { ".debug_loclists.dwo", ".zdebug_loclists.dwo", "",         NO_ABBREVS },      display_debug_not_supported, NULL,		false },
   { { ".debug_pubtypes",    ".zdebug_pubtypes",      ".dwpbtyp", NO_ABBREVS },	    display_debug_not_supported, NULL,		false },
   { { ".debug_gnu_pubtypes", ".zdebug_gnu_pubtypes", "",	 NO_ABBREVS },	    display_debug_not_supported, NULL,		false },

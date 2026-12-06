@@ -169,9 +169,17 @@ fjalar_binutils_puts (Bool printing, const char *s)
 /* Warnings that only the copies of Binutils files trigger.  Fixing them
    would change the copies, and each change makes merging a newer version of
    Binutils harder.  fjalar.am disables -Wformat-signedness for them, because
-   a pragma cannot.  */
+   a pragma cannot.
+   -Wunused-function warns about an upstream function that a wrapper, such
+   as readelf_wrapper.c, replaces with Fjalar's version, such as
+   process_section_contents.  The upstream function stays unchanged and
+   compiled, but unused, so that a merge of a newer version of Binutils
+   does not conflict with Fjalar's version.  It must still link:  for
+   example, dwarf_wrapper.c defines find_cu_tu_set, which the unused
+   display_debug_section calls, because dwarf.c disables upstream's.  */
 
 #pragma GCC diagnostic ignored "-Wdiscarded-qualifiers"
+#pragma GCC diagnostic ignored "-Wunused-function"
 #pragma GCC diagnostic ignored "-Wunused-variable"
 
 #endif /* FJALAR_BINUTILS_SYSDEP_H */
