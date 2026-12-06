@@ -1147,6 +1147,22 @@ int snprintf(char *dest, size_t size, const char *format, ...)
   return n;
 }
 
+int asprintf(char **strp, const char *format, ...)
+{
+  int n;
+  va_list arg_ptr;
+  va_start(arg_ptr, format);
+  // With no buffer, vsnprintf only counts the characters.
+  n=vsnprintf(NULL,0,format,arg_ptr);
+  va_end(arg_ptr);
+  if (n<0) return n;
+  *strp=VG_(malloc)("my_libc.c: asprintf", n+1);
+  va_start(arg_ptr, format);
+  n=vsnprintf(*strp,n+1,format,arg_ptr);
+  va_end(arg_ptr);
+  return n;
+}
+
 int vsprintf(char *dest, const char *format, va_list arg_ptr)
 {
   return vsnprintf(dest,(size_t)-1,format,arg_ptr);

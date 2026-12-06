@@ -42,14 +42,14 @@ new ones than to fix them.)
 - Fjalar does not run `readelf`; it compiles a modified copy of the
   `readelf` sources and uses the `harvest_*` hooks in `dwarf.c` to collect
   DWARF information.  Binutils-derived files in `valgrind/fjalar/`:
-  - `readelf.c` (~23.0k lines, 34 `#if 0` regions), `dwarf.c` (~12.6k, 30
+  - `readelf.c` (~23.0k lines, 28 `#if 0` regions), `dwarf.c` (~12.6k, 22
     `#if 0` regions), `dwarf.h`, `elfcomm.c/h`, `bucomm.h`, `demanguse.h`.
     Fjalar compiles `readelf.c`, `dwarf.c`, and `elfcomm.c` by compiling
     `readelf_wrapper.c`, `dwarf_wrapper.c`, and `elfcomm_wrapper.c`, each of
     which includes one of them, followed by Fjalar code that can use the
     file's `static` functions.
   - `include/` (`dwarf2.def`, `dwarf2.h`, `demangle.h`, `ctf.h`, `ctf-api.h`,
-    `safe-ctype.h`, `elf/*.h`)
+    `safe-ctype.h`, `elf/*.h`, `opcode/riscv-opc.h`)
   - `libiberty/dwarfnames.c`
 - Fjalar code outside these files uses them only through a few functions:
   it calls `process_elf_binary_data` (defined in `readelf_wrapper.c`,
