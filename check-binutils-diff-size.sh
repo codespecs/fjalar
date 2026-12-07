@@ -60,7 +60,14 @@ if [ ! -f "$goal" ]; then
   echo "  $0 --update" >&2
   exit 2
 fi
-if ! diff -u --label "$goal" --label "the work tree's size" "$goal" - <<< "$size"; then
+# diff exits with status 1 if the files differ, and 2 on error.
+status=0
+diff -u --label "$goal" --label "the work tree's size" "$goal" - <<< "$size" || status=$?
+if [ "$status" -gt 1 ]; then
+  echo "$0: diff failed to compare the size with $goal" >&2
+  exit 2
+fi
+if [ "$status" -eq 1 ]; then
   echo
   echo "The size of Fjalar's changes to its copies of Binutils files differs"
   echo "from the size that $goal records."

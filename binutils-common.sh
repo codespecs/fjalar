@@ -58,7 +58,10 @@ check_version() {
 fjalar_binutils_version() {
   local version
   # REVISION is a shell script, so sourcing it handles quoting and comments.
-  version=$(source "$FJALARDIR/valgrind/REVISION" && printf '%s' "${BINUTILS_VERSION-}")
+  # Unsetting the variable first makes a value from the environment count as
+  # missing, so that a REVISION that does not set it is reported.
+  version=$(unset BINUTILS_VERSION && source "$FJALARDIR/valgrind/REVISION" \
+              && printf '%s' "${BINUTILS_VERSION-}")
   version=${version%$'\r'}
   if [ -z "$version" ]; then
     echo "$0: no BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" >&2
