@@ -1242,11 +1242,7 @@ decode_location_expression (unsigned char * data,
 			    int dwarf_version,
 			    dwarf_vma length,
 			    dwarf_vma cu_offset,
-			    struct dwarf_section * section,
-			    char pass2,
-			    char ok_to_harvest,
-			    dwarf_entry* entry,
-			    location_list* ll)
+			    struct dwarf_section * section)
 {
   unsigned op;
   dwarf_vma uvalue;
@@ -1257,17 +1253,17 @@ decode_location_expression (unsigned char * data,
   while (data < end)
     {
       op = *data++;
-      fjalar_record_location_op (ok_to_harvest, entry, ll, op);
+      fjalar_record_location_op (op);
 
       switch (op)
 	{
 	case DW_OP_addr:
 	  SAFE_BYTE_GET_AND_INC (uvalue, data, pointer_size, end);
-	  if (ok_to_harvest) harvest_variable_addr_value (entry, uvalue);
+	  fjalar_harvest_variable_addr (uvalue);
 	  printf ("DW_OP_addr: %s", dwarf_vmatoa ("x", uvalue));
 	  break;
 	case DW_OP_deref:
-	  if (ok_to_harvest) harvest_formal_param_location_atom (entry, op, 0);
+	  fjalar_harvest_location_atom (op);
 	  printf ("DW_OP_deref");
 	  break;
 	case DW_OP_const1u:
@@ -1312,7 +1308,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_consts:
 	  READ_SLEB (svalue, data, end);
-	  if (ll && ll->num_ops == 2) ll->second_operand = svalue;
+	  fjalar_record_consts (svalue);
 	  printf ("DW_OP_consts: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_dup:
@@ -1369,7 +1365,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_plus_uconst:
 	  READ_ULEB (uvalue, data, end);
-	  if (ok_to_harvest) fjalar_harvest_plus_uconst (entry, uvalue);
+	  fjalar_harvest_plus_uconst (uvalue);
 	  printf ("DW_OP_plus_uconst: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_shl:
@@ -1478,7 +1474,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_reg29:
 	case DW_OP_reg30:
 	case DW_OP_reg31:
-	  if (ok_to_harvest) harvest_formal_param_location_atom (entry, op, 0);
+	  fjalar_harvest_location_atom (op);
 	  printf ("DW_OP_reg%d (%s)", op - DW_OP_reg0,
 		  regname (op - DW_OP_reg0, 1));
 	  break;
@@ -1516,7 +1512,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_breg30:
 	case DW_OP_breg31:
 	  READ_SLEB (svalue, data, end);
-	  fjalar_record_offset_op (ok_to_harvest, entry, ll, op, svalue, op - DW_OP_breg0);
+	  fjalar_record_offset_op (op, svalue, op - DW_OP_breg0);
 	  printf ("DW_OP_breg%d (%s): %s", op - DW_OP_breg0,
 		  regname (op - DW_OP_breg0, 1), dwarf_vmatoa ("d", svalue));
 	  break;
@@ -1529,7 +1525,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_fbreg:
 	  need_frame_base = 1;
 	  READ_SLEB (svalue, data, end);
-	  fjalar_record_offset_op (ok_to_harvest, entry, ll, op, svalue, -1);
+	  fjalar_record_offset_op (op, svalue, -1);
 	  printf ("DW_OP_fbreg: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_bregx:
@@ -1541,7 +1537,7 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_piece:
 	  READ_ULEB (uvalue, data, end);
-	  if (ok_to_harvest) fjalar_harvest_piece (entry, uvalue, data == end);
+	  fjalar_harvest_piece (uvalue, data == end);
 	  printf ("DW_OP_piece: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_deref_size:
@@ -1670,6 +1666,7 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_entry_value:
 	case DW_OP_GNU_entry_value:
 	  READ_ULEB (uvalue, data, end);
+	  fjalar_suspend_location_expression ();
 	  /* PR 17531: file: 0cc9cd00.  */
 	  if (uvalue > (dwarf_vma) (end - data))
 	    uvalue = end - data;
@@ -1677,10 +1674,10 @@ decode_location_expression (unsigned char * data,
 						    : "DW_OP_GNU_entry_value"));
 	  if (decode_location_expression (data, pointer_size, offset_size,
 					  dwarf_version, uvalue,
-					  cu_offset, section,
-					  0, 0, 0, 0))
+					  cu_offset, section))
 	    need_frame_base = 1;
 	  putchar (')');
+	  fjalar_resume_location_expression ();
 	  data += uvalue;
 	  break;
 	case DW_OP_const_type:
@@ -2457,16 +2454,15 @@ read_and_display_attr_value (unsigned long           attribute,
 			     struct dwarf_section *  section,
 			     struct cu_tu_set *      this_set,
 			     char                    delimiter,
-                             int                     level,
-                             dwarf_entry *           entry,
-                             char                    pass2)
+			     int                     level)
 {
   dwarf_signed_vma svalue;
   dwarf_vma uvalue = 0;
   dwarf_vma uvalue_hi = 0;
   unsigned char *block_start = NULL;
   unsigned char *orig_data = data;
-  int ok_to_harvest = fjalar_ok_to_harvest (entry, attribute, pass2);
+  dwarf_entry *fjalar_entry = fjalar_current_entry ();
+  int ok_to_harvest = entry_is_listening_for_attribute (fjalar_entry, attribute);
 
   if (data > end || (data == end && form != DW_FORM_flag_present))
     {
@@ -2586,8 +2582,7 @@ read_and_display_attr_value (unsigned long           attribute,
 					  cu_offset, pointer_size,
 					  offset_size, dwarf_version,
 					  debug_info_p, do_loc,
-					  section, this_set, delimiter, level,
-                                          entry, pass2);
+					  section, this_set, delimiter, level);
 
     case DW_FORM_implicit_const:
       uvalue = implicit_const;
@@ -2621,7 +2616,7 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_FORM_ref4:
     case DW_FORM_ref_sup4:
     case DW_FORM_ref_udata:
-      if (ok_to_harvest) fjalar_harvest_reference (entry, attribute, uvalue + cu_offset);
+      if (ok_to_harvest) fjalar_harvest_reference (fjalar_entry, attribute, uvalue + cu_offset);
       if (!do_loc)
 	printf ("%c<0x%s>", delimiter, dwarf_vmatoa ("x", uvalue + cu_offset));
       break;
@@ -2629,7 +2624,7 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_FORM_data4:
     case DW_FORM_addr:
     case DW_FORM_sec_offset:
-      if (ok_to_harvest) fjalar_harvest_address_or_constant (entry, attribute, form, uvalue, dwarf_version);
+      if (ok_to_harvest) fjalar_harvest_address_or_constant (fjalar_entry, attribute, form, uvalue, dwarf_version);
       if (!do_loc)
 	printf ("%c0x%s", delimiter, dwarf_vmatoa ("x", uvalue));
       break;
@@ -2639,13 +2634,13 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_FORM_data1:
     case DW_FORM_data2:
     case DW_FORM_sdata:
-      if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, uvalue);
+      if (ok_to_harvest) harvest_ordinary_unsigned_value (fjalar_entry, attribute, uvalue);
       if (!do_loc)
 	printf ("%c%s", delimiter, dwarf_vmatoa ("d", uvalue));
       break;
 
     case DW_FORM_udata:
-      if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, uvalue);
+      if (ok_to_harvest) harvest_ordinary_unsigned_value (fjalar_entry, attribute, uvalue);
       if (!do_loc)
 	printf ("%c%s", delimiter, dwarf_vmatoa ("u", uvalue));
       break;
@@ -2663,7 +2658,7 @@ read_and_display_attr_value (unsigned long           attribute,
 	  dwarf_vma utmp = uvalue;
 	  if (form == DW_FORM_ref8)
 	    utmp += cu_offset;
-	  if (ok_to_harvest) harvest_ordinary_unsigned_value (entry, attribute, utmp);
+	  if (ok_to_harvest) harvest_ordinary_unsigned_value (fjalar_entry, attribute, utmp);
 	  printf ("%c0x%s", delimiter, dwarf_vmatoa ("x", utmp));
 	}
       break;
@@ -2678,7 +2673,7 @@ read_and_display_attr_value (unsigned long           attribute,
 #endif // This code is not needed for Fjalar.
 
     case DW_FORM_string:
-      if (ok_to_harvest) harvest_string (entry, attribute, (const char *) data);
+      if (ok_to_harvest) harvest_string (fjalar_entry, attribute, (const char *) data);
       if (!do_loc)
 	printf ("%c%.*s", delimiter, (int) (end - data), data);
       data += strnlen ((char *) data, end - data);
@@ -2724,7 +2719,7 @@ read_and_display_attr_value (unsigned long           attribute,
       goto do_block;
 
     case DW_FORM_strp:
-      if (ok_to_harvest) harvest_string (entry, attribute, (const char *) fetch_indirect_string (uvalue));
+      if (ok_to_harvest) harvest_string (fjalar_entry, attribute, (const char *) fetch_indirect_string (uvalue));
       if (!do_loc)
 	{
 	  if (do_wide)
@@ -3137,7 +3132,7 @@ read_and_display_attr_value (unsigned long           attribute,
 
   if (do_loc || attribute == 0)
     return data;
-  fjalar_harvest_attribute (entry, ok_to_harvest, attribute, uvalue);
+  fjalar_harvest_attribute (fjalar_entry, ok_to_harvest, attribute, uvalue);
 
   /* For some attributes we can display further information.  */
   switch (attribute)
@@ -3465,7 +3460,7 @@ read_and_display_attr_value (unsigned long           attribute,
       if (block_start)
 	{
 	  int need_frame_base;
-          location_list* ll = VG_(calloc)("dwarf.c: read_and_display_attr_value", sizeof(location_list), 1);
+	  fjalar_begin_location_expression (fjalar_entry, ok_to_harvest, true);
 
 	  printf ("(");
 	  need_frame_base = decode_location_expression (block_start,
@@ -3473,15 +3468,14 @@ read_and_display_attr_value (unsigned long           attribute,
 							offset_size,
 							dwarf_version,
 							uvalue,
-							cu_offset,
-							section, pass2, ok_to_harvest, entry, ll);
+							cu_offset, section);
 	  printf (")");
-	  fjalar_harvest_frame_base_expression (entry, ok_to_harvest, attribute, ll);
+	  fjalar_harvest_frame_base_expression (attribute);
 	  if (need_frame_base && !have_frame_base)
 	    printf (_(" [without DW_AT_frame_base]"));
 	}
       else
-	fjalar_display_location_list_attribute (entry, ok_to_harvest, attribute, form, uvalue, dwarf_version);
+	fjalar_display_location_list_attribute (fjalar_entry, ok_to_harvest, attribute, form, uvalue, dwarf_version);
       break;
 
     case DW_AT_data_bit_offset:
@@ -3492,23 +3486,24 @@ read_and_display_attr_value (unsigned long           attribute,
     case DW_AT_bit_stride:
       if (form == DW_FORM_exprloc)
 	{
+	  fjalar_begin_location_expression (fjalar_entry, ok_to_harvest, false);
 	  printf ("\t(");
 	  (void) decode_location_expression (block_start, pointer_size,
 					     offset_size, dwarf_version,
-					     uvalue, cu_offset, section,
-				             pass2, ok_to_harvest, entry, 0);
+					     uvalue, cu_offset, section);
 	  printf (")");
+	  fjalar_end_location_expression ();
 	}
       break;
 
     case DW_AT_import:
       {
 	unsigned long abbrev_number;
-	abbrev_entry *ab_entry;
+	abbrev_entry *entry;
 
-	ab_entry = get_type_abbrev_from_form (form, uvalue, cu_offset, end,
+	entry = get_type_abbrev_from_form (form, uvalue, cu_offset, end,
 					   section, & abbrev_number, NULL, NULL);
-	if (ab_entry == NULL)
+	if (entry == NULL)
 	  {
 	    if (form != DW_FORM_GNU_ref_alt)
 	      warn (_("Offset %s used as value for DW_AT_import attribute of DIE at offset 0x%lx is too big.\n"),
@@ -3518,7 +3513,7 @@ read_and_display_attr_value (unsigned long           attribute,
 	else
 	  {
 	    printf (_("\t[Abbrev Number: %ld"), abbrev_number);
-	    printf (" (%s)", get_TAG_name (ab_entry->tag));
+	    printf (" (%s)", get_TAG_name (entry->tag));
 	    printf ("]");
 	  }
       }
@@ -3546,9 +3541,7 @@ read_and_display_attr (unsigned long           attribute,
 		       int                     do_loc,
 		       struct dwarf_section *  section,
 		       struct cu_tu_set *      this_set,
-                       int                     level,
-                       dwarf_entry *           entry,
-                       char                    pass2)
+		       int                     level)
 {
   if (!do_loc)
     printf ("   %-18s:", get_AT_name (attribute));
@@ -3556,9 +3549,7 @@ read_and_display_attr (unsigned long           attribute,
 				      start, data, end,
 				      cu_offset, pointer_size, offset_size,
 				      dwarf_version, debug_info_p,
-				      do_loc, section, this_set, ' ', level,
-				      entry, pass2);
-
+				      do_loc, section, this_set, ' ', level);
   if (!do_loc)
     printf ("\n");
   return data;
@@ -4169,7 +4160,7 @@ process_debug_info (struct dwarf_section * section,
 	      have_frame_base = 0;
 	      break;
 	    }
-	  dwarf_entry *dwarf_entry_item = fjalar_record_die (entry->tag, entry->children, level, die_offset, do_loc);
+	  fjalar_record_die (entry->tag, entry->children, level, die_offset, do_loc);
 
 	  debug_info *debug_info_p =
 	    (debug_information && unit < alloc_num_debug_info_entries)
@@ -4200,10 +4191,9 @@ process_debug_info (struct dwarf_section * section,
 					    do_loc || ! do_printing,
 					    section,
 					    this_set,
-					    level,
-					    dwarf_entry_item,
-					    !do_loc);
+					    level);
 	    }
+	  fjalar_end_die ();
 
 	  /* If a locview attribute appears before a location one,
 	     make sure we don't associate it with an earlier
@@ -6706,15 +6696,14 @@ display_loc_list (struct dwarf_section *section,
       print_dwarf_vma (begin + base_address, pointer_size);
       print_dwarf_vma (end + base_address, pointer_size);
 
-      location_list *ll = fjalar_new_loc_list_entry (offset, begin + base_address, end + base_address);
+      fjalar_begin_loc_list_entry (offset, begin + base_address, end + base_address);
       putchar ('(');
       need_frame_base = decode_location_expression (start,
 						    pointer_size,
 						    offset_size,
 						    dwarf_version,
 						    length,
-						    cu_offset, section,
-                                                    PASS_2, OK_TO_HARVEST, 0, ll);
+						    cu_offset, section);
       putchar (')');
 
       if (need_frame_base && !has_frame_base)
@@ -6727,7 +6716,7 @@ display_loc_list (struct dwarf_section *section,
 
       putchar ('\n');
 
-      fjalar_harvest_loc_list_entry (ll, offset);
+      fjalar_harvest_loc_list_entry (offset);
       start += length;
     }
 
@@ -10000,8 +9989,7 @@ display_debug_frames (struct dwarf_section *section,
 		{
 		  printf ("  DW_CFA_def_cfa_expression (");
 		  decode_location_expression (start, eh_addr_size, 0, -1,
-					      ul, 0, section,
-                                              PASS_2, DO_NOT_HARVEST, 0, 0);
+					      ul, 0, section);
 		  printf (")\n");
 		}
 	      fc->cfa_exp = 1;
@@ -10025,8 +10013,7 @@ display_debug_frames (struct dwarf_section *section,
 		  printf ("  DW_CFA_expression: %s%s (",
 			  reg_prefix, regname (reg, 0));
 		  decode_location_expression (start, eh_addr_size, 0, -1,
-					      ul, 0, section,
-                                              PASS_2, DO_NOT_HARVEST, 0, 0);
+					      ul, 0, section);
 		  printf (")\n");
 		}
 	      if (*reg_prefix == '\0')
@@ -10049,8 +10036,7 @@ display_debug_frames (struct dwarf_section *section,
 		  printf ("  DW_CFA_val_expression: %s%s (",
 			  reg_prefix, regname (reg, 0));
 		  decode_location_expression (start, eh_addr_size, 0, -1,
-					      ul, 0, section,
-                                              PASS_2, DO_NOT_HARVEST, 0, 0);
+					      ul, 0, section);
 		  printf (")\n");
 		}
 	      if (*reg_prefix == '\0')

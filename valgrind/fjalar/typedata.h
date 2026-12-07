@@ -612,16 +612,20 @@ char harvest_file_name_table(unsigned long debug_line_offset, XArray* table);
 
 // Hooks that dwarf.c calls, which dwarf_wrapper.c defines.
 int fjalar_display_debug_loc(struct dwarf_section* section, void* file);
-void fjalar_record_location_op(int ok_to_harvest, dwarf_entry* entry,
-                               location_list* ll, unsigned op);
-void fjalar_harvest_plus_uconst(dwarf_entry* entry, dwarf_vma value);
-void fjalar_record_offset_op(int ok_to_harvest, dwarf_entry* entry,
-                             location_list* ll, unsigned op,
-                             dwarf_signed_vma offset, int regno);
-void fjalar_harvest_piece(dwarf_entry* entry, dwarf_vma size, bool is_last_op);
+void fjalar_begin_location_expression(dwarf_entry* entry, int ok_to_harvest,
+                                      bool record);
+void fjalar_end_location_expression(void);
+void fjalar_suspend_location_expression(void);
+void fjalar_resume_location_expression(void);
+void fjalar_record_location_op(unsigned op);
+void fjalar_harvest_variable_addr(dwarf_vma address);
+void fjalar_harvest_location_atom(unsigned op);
+void fjalar_record_consts(dwarf_signed_vma value);
+void fjalar_harvest_plus_uconst(dwarf_vma value);
+void fjalar_record_offset_op(unsigned op, dwarf_signed_vma offset, int regno);
+void fjalar_harvest_piece(dwarf_vma size, bool is_last_op);
 bool fjalar_is_location_list_form(unsigned long attribute, unsigned long form,
                                   int dwarf_version);
-int fjalar_ok_to_harvest(dwarf_entry* entry, unsigned long attribute, int pass2);
 void fjalar_harvest_reference(dwarf_entry* entry, unsigned long attribute,
                               dwarf_vma offset);
 void fjalar_harvest_address_or_constant(dwarf_entry* entry,
@@ -630,9 +634,7 @@ void fjalar_harvest_address_or_constant(dwarf_entry* entry,
                                         int dwarf_version);
 void fjalar_harvest_attribute(dwarf_entry* entry, int ok_to_harvest,
                               unsigned long attribute, dwarf_vma value);
-void fjalar_harvest_frame_base_expression(dwarf_entry* entry, int ok_to_harvest,
-                                          unsigned long attribute,
-                                          location_list* ll);
+void fjalar_harvest_frame_base_expression(unsigned long attribute);
 void fjalar_display_location_list_attribute(dwarf_entry* entry,
                                             int ok_to_harvest,
                                             unsigned long attribute,
@@ -641,8 +643,10 @@ void fjalar_display_location_list_attribute(dwarf_entry* entry,
                                             int dwarf_version);
 void fjalar_start_unit(void);
 void fjalar_end_children(int level);
-dwarf_entry* fjalar_record_die(unsigned long tag, int has_children, int level,
-                               unsigned long die_offset, bool do_loc);
+dwarf_entry* fjalar_current_entry(void);
+void fjalar_record_die(unsigned long tag, int has_children, int level,
+                       unsigned long die_offset, bool do_loc);
+void fjalar_end_die(void);
 void fjalar_debug_info_end(bool do_loc, unsigned int num_units);
 void fjalar_start_line_table(unsigned long offset);
 void fjalar_record_dir_name(const unsigned char* name);
@@ -651,9 +655,9 @@ void fjalar_end_file_name_table(void);
 void fjalar_record_line_advance(dwarf_vma address);
 void fjalar_record_line_copy(dwarf_vma address);
 void fjalar_record_loc_list_base_address(dwarf_vma address);
-location_list* fjalar_new_loc_list_entry(dwarf_vma offset, dwarf_vma begin,
-                                         dwarf_vma end);
-void fjalar_harvest_loc_list_entry(location_list* ll, dwarf_vma offset);
+void fjalar_begin_loc_list_entry(dwarf_vma offset, dwarf_vma begin,
+                                 dwarf_vma end);
+void fjalar_harvest_loc_list_entry(dwarf_vma offset);
 
 // Hooks that readelf.c calls, which readelf_wrapper.c defines.  readelf.c
 // includes this file before it defines the types Elf_Internal_Sym and

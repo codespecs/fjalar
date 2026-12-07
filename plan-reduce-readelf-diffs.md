@@ -8,15 +8,15 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 9:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 10:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     142 |   293 |     111 |        38 |
+| `dwarf.c`   |     127 |   259 |      90 |        28 |
 | `readelf.c` |      58 |   131 |       9 |         7 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| total       |     205 |   445 |     120 |        45 |
+| total       |     190 |   411 |      99 |        35 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -32,27 +32,24 @@ decreasing order of how cheaply they can be eliminated.
    `process_debug_info`, `"("` instead of `"\t("` before a location
    expression, and a `printf (")\n")` added to `display_debug_frames`),
    real fixes (such as `%*s` -> `%.*s` in the `DW_MACINFO_*` output, which
-   fixes an upstream bug that 2.47 still has), the `entry` -> `ab_entry`
-   rename, and comment blocks that explain semantic changes (category 4).
-   The rename avoids shadowing Fjalar's `entry` parameter (category 4).
+   fixes an upstream bug that 2.47 still has), and comment blocks that
+   explain semantic changes (category 4).
 2. **Fjalar code replacing upstream code**: Fjalar's versions of
    `display_debug_loc`, `display_debug_section`, and
    `process_section_contents` are in the wrappers.  What remains in the
    vendored files is the two `debug_displays` entries that name
    `fjalar_display_debug_loc`, and the `#if 0` around upstream's
-   `display_debug_loc`, which calls functions that need the
-   parameter-threading step of Phase 3 (see Phase 4).
+   `display_debug_loc`, which calls functions in other `#if 0` blocks (see
+   Phase 4).
 3. **`#if 0` blocks**: 28 in `readelf.c` and 22 in `dwarf.c`, for code that
    Fjalar does not need, that targets other architectures, or that is
    guarded by a `do_*` flag that Fjalar never sets.  `elfcomm.c` and
    `elfcomm.h` each have one, around the archive code.
 4. **Harvesting hooks and semantic changes**: each hook is a single line
    that calls a function in `typedata.c` or a `fjalar_*` function in a
-   wrapper.  The rest is the `entry`/`pass2`/`ok_to_harvest`/`ll`
-   parameters threaded through `decode_location_expression`,
-   `read_and_display_attr_value`, and `read_and_display_attr`; DWARF 5
-   restrictions; and location-list and location-view handling.  These are
-   Fjalar's reason for existing, but their footprint can shrink.
+   wrapper.  The rest is DWARF 5 restrictions and location-list and
+   location-view handling.  These are Fjalar's reason for existing, but
+   their footprint can shrink.
 
 Some changes stay on purpose.  The Fjalar copyright notices at the top of
 `readelf.c`, `dwarf.c`, and `elfcomm.c` record that Fjalar modified those
@@ -69,8 +66,7 @@ intends and its description states.  Each PR also lowers the conflict count
 of the 2.47 merge and of every later merge.
 
 Measure after each PR.  The trial-merge numbers decide only how far to take
-Phase 4 and the parameter-threading step of Phase 3, not whether to do the
-other phases.
+Phase 4, not whether to do the other phases.
 
 ## Tools
 
@@ -138,27 +134,31 @@ helpers.  `typedata.h` declares the helpers, so `check-hook-counts.sh`
 counts their calls without a change.  A wrapper cannot declare them before
 its `#include`, because the declarations need Fjalar's types, and
 `dwarf.h`, which Fjalar's headers include, has no include guard, so it
-must not be included before the vendored file includes it.  The remaining
-step:
+must not be included before the vendored file includes it.
 
-1. **Parameter threading** (category 4).  Replace the `entry`,
-   `pass2`, `ok_to_harvest`, and `ll` parameters, which change the signatures
-   of 3 functions and 10 compiled call sites, with file-scope state that
-   `process_debug_info` and `display_loc_list` set.  4 of the call sites
-   never harvest: the 3 in `display_debug_frames` pass
-   `PASS_2, DO_NOT_HARVEST, 0, 0`, and the recursive call for
-   `DW_OP_entry_value` passes `0, 0, 0, 0`.  That recursive call must not
-   harvest, so it saves and restores the state.  Upstream's own code uses
-   file-scope state this way.  This is the riskiest change in the plan.
-   After PR 9, the signatures and call sites cause 9 of the 45 conflicts in
-   the trial merge of 2.47:  the 3 signatures, the 3 calls in
-   `display_debug_frames`, the recursive call in
-   `read_and_display_attr_value`, the call in `read_and_display_attr`, and
-   the call in `process_debug_info`.  Upstream changes each of them.  The
-   hooks that use the parameters, such as
-   `if (ok_to_harvest) fjalar_harvest_plus_uconst (entry, uvalue);`, cause
-   8 more, which remain after this step, because each hook stays a line
-   next to an upstream change.
+PR 10 replaced the `entry`, `pass2`, `ok_to_harvest`, and `ll` parameters,
+which Fjalar had added to `decode_location_expression`,
+`read_and_display_attr_value`, and `read_and_display_attr`, with state in
+`dwarf_wrapper.c`, so the 3 signatures and the 10 compiled call sites are
+upstream's again.  `fjalar_record_die` saves the entry of the DIE that
+`process_debug_info` reads, `read_and_display_attr_value` gets it from
+`fjalar_current_entry`, and `fjalar_end_die` clears it after the DIE's
+attributes, so that no entry remains current after an early return of
+`process_debug_info`.  The `pass2` parameter was redundant, because that
+entry is NULL during the first pass.  A caller of
+`decode_location_expression` that harvests begins and ends the location
+expression with a hook, such as `fjalar_begin_location_expression` and
+`fjalar_harvest_frame_base_expression`, and the hooks in
+`decode_location_expression` read the state.  Every other caller, such as
+the 3 in `display_debug_frames`, sees the default state, in which the hooks
+record and harvest nothing.  The recursive call for `DW_OP_entry_value`
+suspends and resumes the hooks, with a counter, so that nested
+`DW_OP_entry_value` operations work.  PR 10 also restored upstream's name
+`entry` for the `abbrev_entry` in the `DW_AT_import` case, which no longer
+shadows a parameter.  It removed 10 of the 45 conflicts in the trial merge
+of 2.47.  The hooks that harvest, such as
+`fjalar_harvest_plus_uconst (uvalue);`, still cause 8 conflicts, because
+each hook is a line next to an upstream change.
 
 ## Phase 4: `#if 0` blocks (evaluate by the trial-merge numbers)
 
@@ -216,10 +216,10 @@ functions.  The calls of `read_and_display_attr_value` and
 `display_formatted_table`, `display_debug_lines_decoded`,
 `display_debug_macro`, `display_loclists_list`, `display_loc_list_dwo`,
 `display_offset_entry_loclists`, and `display_debug_names`), and upstream's
-`display_debug_loc`, which calls some of them, pass none of Fjalar's
-arguments, so enabling one of them requires either adding the
-arguments, which grows the diff, or doing the parameter-threading step of
-Phase 3 first.
+`display_debug_loc`, which calls some of them, compile unchanged since
+PR 10.  A call in newly enabled code harvests nothing, because it runs
+while `process_debug_info` is not reading the attributes of a DIE, or
+without beginning a location expression.
 
 ## Phase 5: related improvements
 
@@ -245,6 +245,9 @@ the comment at the top of the shim `sysdep.h`:
 - A hook in a vendored file is a single line that calls a helper in the
   wrapper or in a Fjalar file.  `typedata.h` declares each helper that a
   wrapper defines, because `dwarf.h` has no include guard (see Phase 3).
+- Do not add a parameter to a function of a vendored file.  Keep the state
+  that Fjalar's hooks need in the wrapper, where hooks set and read it (see
+  Phase 3).
 - Prefer leaving upstream code compiled-but-unused to disabling it.
 
 ## Order and expected payoff
@@ -253,9 +256,9 @@ the comment at the top of the shim `sysdep.h`:
 | -- | ----------------------------------- | ------ | -------: | -----: |
 | 8  | Replaced functions, compact hooks   | medium |      200 |    573 |
 | 9  | `#if 0` blocks                      | medium |        ? |     50 |
-| 10 | Parameter threading                 | higher |       30 |        |
+| 10 | Parameter threading                 | higher |       30 |     55 |
 
-PRs 1 through 8 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 9 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line
@@ -272,3 +275,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | PR 7                |     251 |  1055 |     133 |        69 |
 | PR 8                |     230 |   495 |     120 |        58 |
 | PR 9                |     205 |   445 |     120 |        45 |
+| PR 10               |     190 |   411 |      99 |        35 |
