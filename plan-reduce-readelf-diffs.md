@@ -8,15 +8,15 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 8:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 9:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     158 |   320 |     111 |        45 |
-| `readelf.c` |      67 |   154 |       9 |        13 |
+| `dwarf.c`   |     142 |   293 |     111 |        38 |
+| `readelf.c` |      58 |   131 |       9 |         7 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| total       |     230 |   495 |     120 |        58 |
+| total       |     205 |   445 |     120 |        45 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -42,7 +42,7 @@ decreasing order of how cheaply they can be eliminated.
    `fjalar_display_debug_loc`, and the `#if 0` around upstream's
    `display_debug_loc`, which calls functions that need the
    parameter-threading step of Phase 3 (see Phase 4).
-3. **`#if 0` blocks**: 34 in `readelf.c` and 30 in `dwarf.c`, for code that
+3. **`#if 0` blocks**: 28 in `readelf.c` and 22 in `dwarf.c`, for code that
    Fjalar does not need, that targets other architectures, or that is
    guarded by a `do_*` flag that Fjalar never sets.  `elfcomm.c` and
    `elfcomm.h` each have one, around the archive code.
@@ -141,7 +141,7 @@ its `#include`, because the declarations need Fjalar's types, and
 must not be included before the vendored file includes it.  The remaining
 step:
 
-1. **Parameter threading** (category 4).  Consider replacing the `entry`,
+1. **Parameter threading** (category 4).  Replace the `entry`,
    `pass2`, `ok_to_harvest`, and `ll` parameters, which change the signatures
    of 3 functions and 10 compiled call sites, with file-scope state that
    `process_debug_info` and `display_loc_list` set.  4 of the call sites
@@ -149,15 +149,54 @@ step:
    `PASS_2, DO_NOT_HARVEST, 0, 0`, and the recursive call for
    `DW_OP_entry_value` passes `0, 0, 0, 0`.  That recursive call must not
    harvest, so it saves and restores the state.  Upstream's own code uses
-   file-scope state this way.  This is the riskiest change in the plan; do
-   it last, and only if the trial merge shows that these signatures and call
-   sites cause conflicts, or before Phase 4 re-enables any of the 8 calls
-   under `#if 0`.
+   file-scope state this way.  This is the riskiest change in the plan.
+   After PR 9, the signatures and call sites cause 9 of the 45 conflicts in
+   the trial merge of 2.47:  the 3 signatures, the 3 calls in
+   `display_debug_frames`, the recursive call in
+   `read_and_display_attr_value`, the call in `read_and_display_attr`, and
+   the call in `process_debug_info`.  Upstream changes each of them.  The
+   hooks that use the parameters, such as
+   `if (ok_to_harvest) fjalar_harvest_plus_uconst (entry, uvalue);`, cause
+   8 more, which remain after this step, because each hook stays a line
+   next to an upstream change.
 
 ## Phase 4: `#if 0` blocks (evaluate by the trial-merge numbers)
 
 Each `#if 0` block adds two boundary lines, which conflict when upstream edits
 near them.  Much of the disabled code compiles unchanged with the shim.
+
+PR 9 removed the 13 conflicts that `#if 0` boundaries caused in the trial
+merge of 2.47:
+
+- It removed the `#if 0` around 3 blocks in `readelf.c` and 8 in
+  `dwarf.c`, including blocks that the conflicting blocks need, in order to
+  compile or to free what they allocate.  The newly compiled code needed
+  `N_` in the shim `sysdep.h`, `asprintf` in `my_libc.c`, and a pristine
+  copy of Binutils' `include/opcode/riscv-opc.h`.  Fjalar never calls most
+  of the newly compiled code.  The rest does not change Fjalar's output:
+  `process_extended_line_op` decodes HP's extended line opcodes, which GCC
+  and Clang do not emit; `read_and_display_attr_value` allocates the
+  `loc_views` and `have_frame_base` arrays, which Fjalar does not read;
+  and `free_debug_memory`, which Fjalar calls after it has harvested the
+  debugging information, also frees `have_frame_base`, `cu_abbrev_map`,
+  and `shndx_pool`, as upstream's does.  `free_debug_memory` does not free
+  `loc_views`, so each compilation unit that has location lists leaks its
+  `loc_views` array, as in upstream 2.39.  The merge of 2.47 fixes the
+  leak, because 2.47's `free_debug_information` frees `loc_views`.  PR 9
+  also restored upstream's writes to `loc_views`, which Fjalar had
+  commented out.  The text segment of
+  `fjalar-amd64-linux` grew by 32 KB, or 0.9%.
+- It merged adjacent blocks in `readelf.c` whose code needs functions that
+  Fjalar lacks, such as `gmtime`:  the block around `get_machine_name` with
+  the block around the other architectures' `decode_*_machine_flags`, and
+  the block around the other architectures' `process_*_specific` with the
+  blocks around `process_gnu_liblist` and the note decoders.
+- It moved 2 boundaries, so that they enclose only code that does not
+  compile:  the end of the block around `parse_args` in `readelf.c`, and
+  the start of the block in `free_debug_memory` in `dwarf.c`.
+
+The other `#if 0` blocks cause no conflict in the trial merge of 2.47.  If
+the trial merge of a later version shows that one does:
 
 - Remove the `#if 0` around code that compiles and links with the shim:
   other architectures' tables and decoders, and code guarded by a `do_*` flag
@@ -213,7 +252,8 @@ the comment at the top of the shim `sysdep.h`:
 | PR | Content                             | Risk   | Estimate | Actual |
 | -- | ----------------------------------- | ------ | -------: | -----: |
 | 8  | Replaced functions, compact hooks   | medium |      200 |    573 |
-| 9  | `#if 0` blocks, parameter threading | higher |        ? |        |
+| 9  | `#if 0` blocks                      | medium |        ? |     50 |
+| 10 | Parameter threading                 | higher |       30 |        |
 
 PRs 1 through 8 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
@@ -231,3 +271,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | PR 6                |     263 |  1403 |     140 |        75 |
 | PR 7                |     251 |  1055 |     133 |        69 |
 | PR 8                |     230 |   495 |     120 |        58 |
+| PR 9                |     205 |   445 |     120 |        45 |

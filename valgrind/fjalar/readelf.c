@@ -992,8 +992,6 @@ find_section (Filedata * filedata, const char * name)
   return NULL;
 }
 
-#if 0 // This code is not needed for Fjalar.
-
 /* Return a pointer to a section containing ADDR, or NULL if no such
    section exists.  */
 
@@ -1034,8 +1032,6 @@ find_section_by_type (Filedata * filedata, unsigned int type)
 
   return NULL;
 }
-
-#endif // This code is not needed for Fjalar.
 
 /* Return a pointer to section NAME, or NULL if no such section exists,
    restricted to the list of sections given in SET.  */
@@ -3062,10 +3058,6 @@ get_machine_name (unsigned e_machine)
     }
 }
 
-#endif // This code is not needed for Fjalar.
-
-#if 0 // Fjalar only supports EM_386, EM_486 and EM_X86_64
-
 static void
 decode_ARC_machine_flags (unsigned e_flags, unsigned e_machine, char buf[])
 {
@@ -4620,7 +4612,7 @@ get_tic6x_segment_type (unsigned long type)
     }
 }
 
-#endif // Fjalar only supports EM_386, EM_486 and EM_X86_64
+#endif // This code is not needed for Fjalar.
 
 #if 0 // This code is not needed for Fjalar.
 
@@ -5770,6 +5762,8 @@ parse_args (struct dump_data *dumpdata, int argc, char ** argv)
     }
 }
 
+#endif // This code is not needed for Fjalar.
+
 static const char *
 get_elf_class (unsigned int elf_class)
 {
@@ -5801,8 +5795,6 @@ get_data_encoding (unsigned int encoding)
       return buff;
     }
 }
-
-#endif // This code is not needed for Fjalar.
 
 /* Decode the data held in 'filedata->file_header'.  */
 
@@ -13359,8 +13351,6 @@ print_dynamic_symbol (Filedata *filedata, unsigned long si,
 	  si, printable_section_name (filedata, section), section->sh_info);
 }
 
-#if 0 // This code is not needed for Fjalar.
-
 static const char *
 get_lto_kind (unsigned int kind)
 {
@@ -13620,8 +13610,6 @@ process_lto_symbol_tables (Filedata * filedata)
 
   return res;
 }
-
-#endif // This code is not needed for Fjalar.
 
 /* Dump the symbol table.  */
 
@@ -16443,7 +16431,6 @@ process_section_contents (Filedata * filedata)
 	    res = false;
 	}
 
-#if 0 // This code is not needed for Fjalar.
 #ifdef ENABLE_LIBCTF
       if (dump & CTF_DUMP)
 	{
@@ -16451,8 +16438,6 @@ process_section_contents (Filedata * filedata)
 	    res = false;
 	}
 #endif
-#endif // This code is not needed for Fjalar.
-
     }
 
   if (! filedata->is_separate)
@@ -16470,7 +16455,7 @@ process_section_contents (Filedata * filedata)
   return res;
 }
 
-#if 0 // Fjalar only supports EM_386, EM_486 and EM_X86_64
+#if 0 // This code is not needed for Fjalar.
 
 static void
 process_mips_fpe_exception (int mask)
@@ -19312,10 +19297,6 @@ process_nds32_specific (Filedata * filedata)
   return true;
 }
 
-#endif // Fjalar only supports EM_386, EM_486 and EM_X86_64
-
-#if 0 // do_arch is never true for Fjalar
-
 static bool
 process_gnu_liblist (Filedata * filedata)
 {
@@ -19413,10 +19394,6 @@ process_gnu_liblist (Filedata * filedata)
 
   return res;
 }
-
-#endif // do_arch is never true for Fjalar
-
-#if 0 // This code is not needed for Fjalar.
 
 static const char *
 get_note_type (Filedata * filedata, unsigned e_type)

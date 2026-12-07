@@ -151,8 +151,6 @@ int dwarf_check = 0;
    testing whether e.g. a locview list is present.  */
 static const dwarf_vma vm1 = -1;
 
-#if 0 // This code is not needed for Fjalar.
-
 /* Collection of CU/TU section sets from .debug_cu_index and .debug_tu_index
    sections.  For version 1 package files, each set is stored in SHNDX_POOL
    as a zero-terminated list of section indexes comprising one set of debug
@@ -161,8 +159,6 @@ static const dwarf_vma vm1 = -1;
 static unsigned int *shndx_pool = NULL;
 static unsigned int shndx_pool_size = 0;
 static unsigned int shndx_pool_used = 0;
-
-#endif // This code is not needed for Fjalar
 
 /* For version 2 package files, each set contains an array of section offsets
    and an array of section sizes, giving the offset and size of the
@@ -575,8 +571,6 @@ process_extended_line_op (unsigned char * data,
       printf (_("set Discriminator to %s\n"), dwarf_vmatoa ("u", val));
       break;
 
-#if 0 // This code is not needed for Fjalar.
-
     /* HP extensions.  */
     case DW_LNE_HP_negate_is_UV_update:
       printf ("DW_LNE_HP_negate_is_UV_update\n");
@@ -647,8 +641,6 @@ process_extended_line_op (unsigned char * data,
 	  }
       }
       break;
-
-#endif // This code is not needed for Fjalar.
 
     default:
       {
@@ -2966,22 +2958,18 @@ read_and_display_attr_value (unsigned long           attribute,
 		  debug_info_p->loc_offsets = (dwarf_vma *)
 		    xcrealloc (debug_info_p->loc_offsets,
 			       lmax, sizeof (*debug_info_p->loc_offsets));
-#if 0 // This code is not needed for Fjalar.
 		  debug_info_p->loc_views = (dwarf_vma *)
 		    xcrealloc (debug_info_p->loc_views,
 			       lmax, sizeof (*debug_info_p->loc_views));
 		  debug_info_p->have_frame_base = (int *)
 		    xcrealloc (debug_info_p->have_frame_base,
 			       lmax, sizeof (*debug_info_p->have_frame_base));
-#endif // This code is not needed for Fjalar.
 		  debug_info_p->max_loc_offsets = lmax;
 		}
 	      if (this_set != NULL)
 		uvalue += this_set->section_offsets [DW_SECT_LOC];
 
-#if 0 // This code is not needed for Fjalar.
 	      debug_info_p->have_frame_base [num] = have_frame_base;
-#endif // This code is not needed for Fjalar.
 	      if (attribute != DW_AT_GNU_locviews)
 		{
 		  uvalue += debug_info_p->loclists_base;
@@ -2994,7 +2982,7 @@ read_and_display_attr_value (unsigned long           attribute,
 		  // offset and pads the views to match.
 		  if (debug_info_p->num_loc_offsets
 		      > debug_info_p->num_loc_views)
-		    debug_info_p->num_loc_views++;
+		    debug_info_p->loc_views [debug_info_p->num_loc_views++] = vm1;
 		  debug_info_p->loc_offsets [num] = uvalue;
 		  debug_info_p->num_loc_offsets++;
 		  // end of Fjalar code
@@ -3004,13 +2992,15 @@ read_and_display_attr_value (unsigned long           attribute,
 		  // start of Fjalar code
 		  // A DW_AT_GNU_locviews attribute may precede its location
 		  // list attribute, so there may be one more view than offsets.
-		  if (debug_info_p->num_loc_views
-		      > debug_info_p->num_loc_offsets)
+		  // Fjalar therefore omits upstream's assertion that there are
+		  // no more views than offsets.
 		  // end of Fjalar code
+		  num = debug_info_p->num_loc_views;
+		  if (num > debug_info_p->num_loc_offsets)
 		    warn (_("More DW_AT_GNU_locview attributes than location offset attributes\n"));
 		  else
 		    {
-		      //debug_info_p->loc_views [num] = uvalue;  // Fjalar doesn't need
+		      debug_info_p->loc_views [num] = uvalue;
 		      debug_info_p->num_loc_views++;
 		    }
 		}
@@ -4222,7 +4212,7 @@ process_debug_info (struct dwarf_section * section,
 	    switch (debug_info_p->num_loc_offsets - debug_info_p->num_loc_views)
 	      {
 	      case 1:
-		//debug_info_p->loc_views [debug_info_p->num_loc_views] = vm1;  // Fjalar doesn't need
+		debug_info_p->loc_views [debug_info_p->num_loc_views] = vm1;
 		debug_info_p->num_loc_views++;
 		assert (debug_info_p->num_loc_views
 			== debug_info_p->num_loc_offsets);
@@ -5854,8 +5844,6 @@ find_debug_info_for_offset (dwarf_vma offset)
   return NULL;
 }
 
-#if 0 // This code is not needed for Fjalar.
-
 static const char *
 get_gdb_index_symbol_kind_name (gdb_index_symbol_kind kind)
 {
@@ -5874,8 +5862,6 @@ get_gdb_index_symbol_kind_name (gdb_index_symbol_kind kind)
 
   return _ (kinds[kind]);
 }
-
-#endif // This code is not needed for Fjalar.
 
 static int
 display_debug_pubnames_worker (struct dwarf_section *section,
@@ -5971,8 +5957,6 @@ display_debug_pubnames_worker (struct dwarf_section *section,
 	    break;
 	  maxprint = (start - data) - 1;
 
-#if 0 // This code is not needed for Fjalar.
-
 	  if (is_gnu)
 	    {
 	      unsigned int kind_data;
@@ -5995,9 +5979,6 @@ display_debug_pubnames_worker (struct dwarf_section *section,
 		      kind_name, (int) maxprint, data);
 	    }
 	  else
-
-#endif // This code is not needed for Fjalar.
-
 	    printf ("    %-6lx\t%.*s\n",
 		    (unsigned long) offset, (int) maxprint, data);
 
@@ -8738,8 +8719,6 @@ init_dwarf_regnames_x86_64 (void)
   dwarf_regnames_lookup_func = regname_internal_by_table_only;
 }
 
-#if 0 // This code is not needed for Fjalar.
-
 static const char *const dwarf_regnames_aarch64[] =
 {
    "x0",  "x1",  "x2",  "x3",  "x4",  "x5",  "x6",  "x7",
@@ -8851,8 +8830,6 @@ init_dwarf_regnames_riscv (void)
   dwarf_regnames_count = 8192;
   dwarf_regnames_lookup_func = regname_internal_riscv;
 }
-
-#endif // This code is not needed for Fjalar.
 
 void
 init_dwarf_regnames_by_elf_machine_code (unsigned int e_machine)
@@ -12285,7 +12262,6 @@ free_debug_memory (void)
 
   free_all_abbrevs ();
 
-#if 0 // This code is not needed for Fjalar.
   free (cu_abbrev_map);
   cu_abbrev_map = NULL;
   next_free_abbrev_map_entry = 0;
@@ -12294,6 +12270,7 @@ free_debug_memory (void)
   shndx_pool = NULL;
   shndx_pool_size = 0;
   shndx_pool_used = 0;
+#if 0 // This code is not needed for Fjalar.
   free (cu_sets);
   cu_sets = NULL;
   cu_count = 0;
@@ -12315,9 +12292,7 @@ free_debug_memory (void)
 	  if (debug_information [i].max_loc_offsets)
 	    {
 	      free (debug_information [i].loc_offsets);
-#if 0 // This code is not needed for Fjalar.
 	      free (debug_information [i].have_frame_base);
-#endif // This code is not needed for Fjalar.
 	    }
 	  if (debug_information [i].max_range_lists)
 	    free (debug_information [i].range_lists);

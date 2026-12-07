@@ -46,6 +46,8 @@
 
 #define ngettext(Msgid1, Msgid2, n) \
   (n == 1 ? Msgid1 : Msgid2)
+/* Binutils' sysdep.h defines N_ along with _, which my_libc.h defines.  */
+#define N_(String) (String)
 
 /* Binutils' configure defines this in config.h, which its sysdep.h
    includes.  Fjalar never follows links to separate debug info files.  */
@@ -170,13 +172,15 @@ fjalar_binutils_puts (Bool printing, const char *s)
    would change the copies, and each change makes merging a newer version of
    Binutils harder.  fjalar.am disables -Wformat-signedness for them, because
    a pragma cannot.
-   -Wunused-function warns about an upstream function that a wrapper, such
-   as readelf_wrapper.c, replaces with Fjalar's version, such as
+   -Wunused-function warns about an upstream function that Fjalar compiles
+   but never calls, such as process_lto_symbol_tables, or that a wrapper,
+   such as readelf_wrapper.c, replaces with Fjalar's version, such as
    display_debug_section.  The upstream function stays unchanged and
    compiled, but unused, so that a merge of a newer version of Binutils
-   does not conflict with Fjalar's version.  It must still link:  for
-   example, dwarf_wrapper.c defines find_cu_tu_set, which the unused
-   display_debug_section calls, because dwarf.c disables upstream's.
+   does not conflict with Fjalar's version or with an #if 0 around the
+   function.  It must still link:  for example, dwarf_wrapper.c defines
+   find_cu_tu_set, which the unused display_debug_section calls, because
+   dwarf.c disables upstream's.
    dwarf_wrapper.c and readelf_wrapper.c re-enable -Wunused-function after
    the #include, for Fjalar's code.  */
 
