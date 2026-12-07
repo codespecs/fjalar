@@ -1,7 +1,7 @@
 Fjalar's changes to Binutils 2.39:
   changes  added  removed  file
-      128    260       90  valgrind/fjalar/dwarf.c
+      121    245       77  valgrind/fjalar/dwarf.c
         3     17        0  valgrind/fjalar/elfcomm.c
         2      4        0  valgrind/fjalar/elfcomm.h
-       58    131        9  valgrind/fjalar/readelf.c
-      191    412       99  total
+       53    123        4  valgrind/fjalar/readelf.c
+      179    389       81  total

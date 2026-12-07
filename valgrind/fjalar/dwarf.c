@@ -3958,14 +3958,14 @@ process_debug_info (struct dwarf_section * section,
 		  dwarf_vmatoa ("x", compunit.cu_length),
 		  offset_size == 8 ? "64-bit" : "32-bit");
 	  printf (_("   Version:       %d\n"), compunit.cu_version);
-//	  if (compunit.cu_version >= 5)
-//	    {
-//	      const char *name = get_DW_UT_name (compunit.cu_unit_type);
-//
-//	      printf (_("   Unit Type:     %s (%x)\n"),
-//		      name ? name : "???",
-//		      compunit.cu_unit_type);
-//	    }
+	  if (compunit.cu_version >= 5)
+	    {
+	      const char *name = get_DW_UT_name (compunit.cu_unit_type);
+
+	      printf (_("   Unit Type:     %s (%x)\n"),
+		      name ? name : "???",
+		      compunit.cu_unit_type);
+	    }
 	  printf (_("   Abbrev Offset: 0x%s\n"),
 		  dwarf_vmatoa ("x", compunit.cu_abbrev_offset));
 	  printf (_("   Pointer Size:  %d\n"), compunit.cu_pointer_size);
@@ -8959,7 +8959,7 @@ frame_display_row (Frame_Chunk *fc, int *need_col_headers, unsigned int *max_reg
     {
       *need_col_headers = 0;
 
-      printf ("%-*s CFA      ", (int)(eh_addr_size * 2), "   LOC");
+      printf ("%-*s CFA      ", eh_addr_size * 2, "   LOC");
 
       for (r = 0; r < *max_regs; r++)
 	if (fc->col_type[r] != DW_CFA_unreferenced)
@@ -9496,7 +9496,6 @@ display_debug_frames (struct dwarf_section *section,
 	      start += augmentation_data_len;
 	    }
 
-	  printf (")\n");
 	  printf ("\n%08lx %s %s FDE ",
 		  (unsigned long)(saved_start - section_start),
 		  dwarf_vmatoa_1 (NULL, length, fc->ptr_size),
@@ -9723,7 +9722,7 @@ display_debug_frames (struct dwarf_section *section,
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		printf ("  DW_CFA_offset: %s%s at cfa%+ld\n",
 			reg_prefix, regname (opa, 0),
-			(long int)(roffs * fc->data_factor));
+			roffs * fc->data_factor);
 	      if (*reg_prefix == '\0')
 		{
 		  fc->col_type[opa] = DW_CFA_offset;
@@ -9811,7 +9810,7 @@ display_debug_frames (struct dwarf_section *section,
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		printf ("  DW_CFA_offset_extended: %s%s at cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
-			(long int)(roffs * fc->data_factor));
+			roffs * fc->data_factor);
 	      if (*reg_prefix == '\0')
 		{
 		  fc->col_type[reg] = DW_CFA_offset;
@@ -9827,7 +9826,7 @@ display_debug_frames (struct dwarf_section *section,
 	      if (! do_debug_frames_interp || *reg_prefix != '\0')
 		printf ("  DW_CFA_val_offset: %s%s is cfa%+ld\n",
 			reg_prefix, regname (reg, 0),
-			(long int)(roffs * fc->data_factor));
+			roffs * fc->data_factor);
 	      if (*reg_prefix == '\0')
 		{
 		  fc->col_type[reg] = DW_CFA_val_offset;
@@ -11351,8 +11350,7 @@ xcrealloc (void *ptr, size_t nmemb, size_t size)
   /* Check for overflow.  */
   if (nmemb >= ~(size_t) 0 / size)
     {
-      fprintf (stderr,
-	       _("Attempt to re-allocate an array with an excessive number of elements: 0x%lx\n"),
+      error (_("Attempt to re-allocate an array with an excessive number of elements: 0x%lx\n"),
 	     (long) nmemb);
       xexit (1);
     }
