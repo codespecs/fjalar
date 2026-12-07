@@ -25,6 +25,28 @@
    as passing free as an argument, refers to the C library function, which
    a Valgrind tool cannot use.
 
+   Each change to a copy can conflict with a merge of a newer version of
+   Binutils, so Fjalar changes the copies as little as possible.
+   "Hints to modifying dwarf.c and readelf.c" in doc/valgrind-merge.texinfo
+   explains these conventions:
+   - Do not edit a copy to fix a warning or to replace a C library call;
+     disable the warning (in this file or in fjalar.am), or map the
+     function (in this file), instead.
+   - Do not guard an output call; this file's output macros print only
+     while a debugging option asks for the output.
+   - Put new Fjalar code in a wrapper, such as readelf_wrapper.c, rather
+     than in a copy.  Do not remove static from a function of a copy.
+   - A hook in a copy is a single line that calls a function in a wrapper
+     or in another Fjalar file.  typedata.h declares each such function
+     that a wrapper defines.  The wrapper cannot declare the function
+     before its #include of the copy, because the declaration needs
+     fjalar_dwarf.h, which includes dwarf.h, which has no include guard.
+   - Do not add a parameter to a function of a copy.  Keep the state that
+     Fjalar's hooks need in the wrapper, where one hook sets the state and
+     another hook reads it.
+   - Prefer leaving upstream code compiled but unused to disabling it with
+     #if 0.
+
    The directory that contains this file precedes "include" on the include
    path, so this file and the others in the directory hide the Binutils
    headers of the same name.  The directory is not under "include", because

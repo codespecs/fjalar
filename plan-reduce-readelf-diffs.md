@@ -8,15 +8,16 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 10:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 10
+landed:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     127 |   259 |      90 |        28 |
+| `dwarf.c`   |     128 |   260 |      90 |        28 |
 | `readelf.c` |      58 |   131 |       9 |         7 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| total       |     190 |   411 |      99 |        35 |
+| total       |     191 |   412 |      99 |        35 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -235,12 +236,13 @@ without beginning a location expression.
 ## Phase 6: document the conventions
 
 "Hints to modifying dwarf.c and readelf.c" in `doc/valgrind-merge.texinfo`
-and `plan-upgrade-readelf.md` already say not to edit a vendored file to fix
-a warning, not to replace a libc call, and not to guard an output call.
-The hints also say to put new Fjalar code in a wrapper rather than in a
+and `plan-upgrade-readelf.md` say not to edit a vendored file to fix a
+warning, not to replace a libc call, and not to guard an output call.  The
+hints also say to put new Fjalar code in a wrapper rather than in a
 vendored file, and not to remove `static` from a function of a vendored
-file.  After Phase 3, add the remaining conventions to those hints and to
-the comment at the top of the shim `sysdep.h`:
+file.  PR 11 added the following conventions to those hints and to step 5
+of `plan-upgrade-readelf.md`, and it listed every convention, including
+these, in the comment at the top of the shim `sysdep.h`:
 
 - A hook in a vendored file is a single line that calls a helper in the
   wrapper or in a Fjalar file.  `typedata.h` declares each helper that a
@@ -256,9 +258,10 @@ the comment at the top of the shim `sysdep.h`:
 | -- | ----------------------------------- | ------ | -------: | -----: |
 | 8  | Replaced functions, compact hooks   | medium |      200 |    573 |
 | 9  | `#if 0` blocks                      | medium |        ? |     50 |
-| 10 | Parameter threading                 | higher |       30 |     55 |
+| 10 | Parameter threading                 | higher |       30 |     54 |
+| 11 | Document the conventions            | low    |        0 |      0 |
 
-PRs 1 through 9 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 10 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line
@@ -275,4 +278,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | PR 7                |     251 |  1055 |     133 |        69 |
 | PR 8                |     230 |   495 |     120 |        58 |
 | PR 9                |     205 |   445 |     120 |        45 |
-| PR 10               |     190 |   411 |      99 |        35 |
+| PR 10               |     191 |   412 |      99 |        35 |

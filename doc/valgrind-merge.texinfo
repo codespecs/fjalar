@@ -1041,9 +1041,11 @@ code still includes or uses such a file, and remove it from
 @item
 Code for features that Fjalar does not use, such as SFrame
 (@samp{readelf --sframe}, added in Binutils 2.40, which needs
-@file{libsframe}).  Disable such code with
-@code{#if 0 // This code is not needed for Fjalar.}, as was done for CTF,
-rather than adding the libraries it needs.
+@file{libsframe}).  Leave such code compiled if it compiles and links
+with Fjalar's shim headers, because each @code{#if 0} block is a change
+that a later merge can conflict with.  Otherwise, as for SFrame, disable
+the code with @code{#if 0 // This code is not needed for Fjalar.}, as
+Fjalar does for CTF, rather than adding the libraries it needs.
 @item
 Support for zstd-compressed debug sections (Binutils 2.40 and later):
 make sure that it compiles away when @code{HAVE_ZSTD} is not defined.
@@ -1114,6 +1116,15 @@ merge process go much smoother with fewer
 conflicts.  It is unnecessary (and inadvisable) to make any
 modifications to these disabled sections of code.
 
+Prefer leaving upstream code compiled but unused to disabling it.  The
+@code{#if 0} and @code{#endif} lines are changes to the copied file, and a
+merge conflicts when upstream changes a line next to one of them; code that
+Fjalar compiles but never calls is identical to upstream's, so it causes no
+conflict.  The shim @file{sysdep.h} disables @option{-Wunused-function} for
+the copied files, so an unused @code{static} function causes no warning.
+Disable only code that does not compile or link with the shim, such as code
+that needs CTF, SFrame, the demangler, archive handling, or debuginfod.
+
 Fjalar does not compile @file{readelf.c}, @file{dwarf.c}, and
 @file{elfcomm.c} on their own.  It compiles @file{readelf_wrapper.c},
 @file{dwarf_wrapper.c}, and @file{elfcomm_wrapper.c}, each of which
@@ -1131,6 +1142,31 @@ version of each upstream function that Fjalar replaces, such as
 functions, declared in @file{typedata.h}, that Fjalar's hooks in the
 copied file call, such as @code{fjalar_record_die}.  Do not remove
 @code{static} from a function of a copied file.
+
+A hook in a copied file is a single line that calls a function in a wrapper
+or in another Fjalar file, such as @code{fjalar_record_die} or
+@code{harvest_string}.  Put the hook's code in that function, so that a
+merge can conflict only with the hook's one line.  The hook's line can test
+a variable, as in @code{if (ok_to_harvest) harvest_string (@dots{});}, but
+a test that needs more code belongs in the called function.  One exception
+is @code{read_and_display_attr_value}, whose first lines compute
+@code{fjalar_entry} and @code{ok_to_harvest} once for all of its hooks.
+@file{typedata.h} declares each
+such function that a wrapper defines.  A wrapper cannot declare the
+functions before its @code{#include} of the copied file, because the
+declarations need Fjalar's types, whose header @file{fjalar_dwarf.h}
+includes @file{dwarf.h}, and @file{dwarf.h} has no include guard, so a
+wrapper must not include it before the copied file does.
+
+Do not add a parameter to a function of a copied file.  The new parameter
+changes the function's signature and each of its call sites, and a merge
+conflicts with each upstream change near any of them.  Instead, keep the
+state that Fjalar's hooks need in the wrapper, where one hook sets the
+state and another hook reads it.  For example, @code{process_debug_info}
+calls @code{fjalar_record_die} for each debugging information entry (DIE),
+and @code{fjalar_record_die} saves Fjalar's entry for the DIE;
+@code{read_and_display_attr_value} gets that entry by calling
+@code{fjalar_current_entry} rather than from a parameter.
 
 One complication is that Valgrind is compiled with many more
 compiler warning options than Binutils.  Currently, this list is:
