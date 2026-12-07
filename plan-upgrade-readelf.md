@@ -134,9 +134,11 @@ Fjalar tree.  The Binutils ones work in `/tmp/$USER/binutils/`.
 ## Key decision: no new features
 
 Do not add support for new features (SFrame, zstd-compressed sections,
-debuginfod, new architectures).  Put new unneeded code under
-`#if 0 // This code is not needed for Fjalar.` so that future merges stay
-small.
+debuginfod, new architectures).  Leave new upstream code that Fjalar does
+not need compiled, because each new `#if 0` block is a change that a later
+merge can conflict with.  Disable such code with
+`#if 0 // This code is not needed for Fjalar.` only if it does not compile
+or link with the shim, as SFrame code, which needs `libsframe`, does not.
 
 ## Steps
 
@@ -282,8 +284,8 @@ small.
    `git -C $FJALAR mergetool --tool=meld valgrind/fjalar/dwarf.c`.
    - Keep `#if 0 // This code is not needed for Fjalar.` blocks disabled,
      including new upstream code inside such a block.  Leave new upstream
-     code outside such a block compiled, even if Fjalar does not use it, such
-     as a new section dumper, unless it does not compile or link with the
+     code outside such a block, such as a new section dumper, compiled even
+     if Fjalar does not use it, unless it does not compile or link with the
      shim:  moving a boundary or adding a block is a change that a later
      merge can conflict with.
    - Do not guard a new `printf`, `putchar`, or other output call, and do
@@ -293,8 +295,9 @@ small.
      with `tl_assert`; the shim `sysdep.h` and `assert.h` do that.
    - If a conflict requires a new hook, make it a single line that calls a
      function that a wrapper defines and `typedata.h` declares.  Do not add
-     a parameter to a function of a copy; keep the state that the hooks need
-     in the wrapper.
+     a parameter to a function of a copy; keep the state that Fjalar's hooks
+     need in the wrapper, where one hook sets the state and another hook
+     reads it.
    - Make sure Fjalar's hooks in `dwarf.c` and `readelf.c` still run on
      every path.  The hooks are the calls to functions declared in
      `typedata.h`, `fjalar_dwarf.h`, `fjalar_include.h`, `fjalar_main.h`,

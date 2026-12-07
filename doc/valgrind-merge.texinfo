@@ -1041,9 +1041,11 @@ code still includes or uses such a file, and remove it from
 @item
 Code for features that Fjalar does not use, such as SFrame
 (@samp{readelf --sframe}, added in Binutils 2.40, which needs
-@file{libsframe}).  Disable such code with
-@code{#if 0 // This code is not needed for Fjalar.}, as was done for CTF,
-rather than adding the libraries it needs.
+@file{libsframe}).  Leave such code compiled if it compiles and links
+with Fjalar's shim headers, because each @code{#if 0} block is a change
+that a later merge can conflict with.  Otherwise, as for SFrame, disable
+the code with @code{#if 0 // This code is not needed for Fjalar.}, as
+Fjalar does for CTF, rather than adding the libraries it needs.
 @item
 Support for zstd-compressed debug sections (Binutils 2.40 and later):
 make sure that it compiles away when @code{HAVE_ZSTD} is not defined.
@@ -1143,9 +1145,13 @@ copied file call, such as @code{fjalar_record_die}.  Do not remove
 
 A hook in a copied file is a single line that calls a function in a wrapper
 or in another Fjalar file, such as @code{fjalar_record_die} or
-@code{harvest_name}.  Put the hook's code, including any condition that
-decides whether the hook harvests, in that function, so that a merge can
-conflict only with the hook's one line.  @file{typedata.h} declares each
+@code{harvest_string}.  Put the hook's code in that function, so that a
+merge can conflict only with the hook's one line.  The hook's line can test
+a variable, as in @code{if (ok_to_harvest) harvest_string (@dots{});}, but
+a test that needs more code belongs in the called function.  One exception
+is @code{read_and_display_attr_value}, whose first lines compute
+@code{fjalar_entry} and @code{ok_to_harvest} once for all of its hooks.
+@file{typedata.h} declares each
 such function that a wrapper defines.  A wrapper cannot declare the
 functions before its @code{#include} of the copied file, because the
 declarations need Fjalar's types, whose header @file{fjalar_dwarf.h}

@@ -30,16 +30,20 @@
    "Hints to modifying dwarf.c and readelf.c" in doc/valgrind-merge.texinfo
    explains these conventions:
    - Do not edit a copy to fix a warning or to replace a C library call;
-     disable the warning, or map the function, in this file instead.
+     disable the warning (in this file or in fjalar.am), or map the
+     function (in this file), instead.
    - Do not guard an output call; this file's output macros print only
      while a debugging option asks for the output.
    - Put new Fjalar code in a wrapper, such as readelf_wrapper.c, rather
      than in a copy.  Do not remove static from a function of a copy.
    - A hook in a copy is a single line that calls a function in a wrapper
      or in another Fjalar file.  typedata.h declares each such function
-     that a wrapper defines, because dwarf.h has no include guard.
+     that a wrapper defines.  The wrapper cannot declare the function
+     before its #include of the copy, because the declaration needs
+     fjalar_dwarf.h, which includes dwarf.h, which has no include guard.
    - Do not add a parameter to a function of a copy.  Keep the state that
-     Fjalar's hooks need in the wrapper, where hooks set and read it.
+     Fjalar's hooks need in the wrapper, where one hook sets the state and
+     another hook reads it.
    - Prefer leaving upstream code compiled but unused to disabling it with
      #if 0.
 
