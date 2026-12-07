@@ -280,14 +280,21 @@ small.
    following "Hints to modifying dwarf.c and readelf.c".  A visual merge
    tool can help, e.g.
    `git -C $FJALAR mergetool --tool=meld valgrind/fjalar/dwarf.c`.
-   - Keep `#if 0 // This code is not needed for Fjalar.` blocks disabled;
-     new upstream code that only prints (e.g. new section dumpers) can go
-     inside such blocks.
+   - Keep `#if 0 // This code is not needed for Fjalar.` blocks disabled,
+     including new upstream code inside such a block.  Leave new upstream
+     code outside such a block compiled, even if Fjalar does not use it, such
+     as a new section dumper, unless it does not compile or link with the
+     shim:  moving a boundary or adding a block is a change that a later
+     merge can conflict with.
    - Do not guard a new `printf`, `putchar`, or other output call, and do
      not hoist a side-effecting argument out of one; the shim `sysdep.h`
      suppresses the output unless a debugging option asks for it.
    - Do not replace libc calls with `VG_(...)` equivalents or `assert`
      with `tl_assert`; the shim `sysdep.h` and `assert.h` do that.
+   - If a conflict requires a new hook, make it a single line that calls a
+     function that a wrapper defines and `typedata.h` declares.  Do not add
+     a parameter to a function of a copy; keep the state that the hooks need
+     in the wrapper.
    - Make sure Fjalar's hooks in `dwarf.c` and `readelf.c` still run on
      every path.  The hooks are the calls to functions declared in
      `typedata.h`, `fjalar_dwarf.h`, `fjalar_include.h`, `fjalar_main.h`,
