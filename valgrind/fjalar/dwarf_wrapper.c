@@ -31,16 +31,6 @@
    The other functions here give other Fjalar files access to static
    functions of dwarf.c.  */
 
-/* Values of the pass2 and ok_to_harvest arguments of
-   decode_location_expression, which dwarf.c uses.  pass2 is PASS_2 during
-   the second pass over the .debug_info section, which is the one that
-   harvests (see fjalar_debug_info_end), and ok_to_harvest is OK_TO_HARVEST
-   if decode_location_expression is permitted to harvest.  */
-#define PASS_1            0
-#define PASS_2            1
-#define DO_NOT_HARVEST    0
-#define OK_TO_HARVEST     1
-
 #include "dwarf.c"
 
 /* sysdep.h disables -Wunused-function for the copy of Binutils code, but
@@ -78,18 +68,118 @@ find_cu_tu_set (void *file ATTRIBUTE_UNUSED,
 
 /* Location expressions.  */
 
-/* Records OP, the next operation of a location expression, in LL, unless LL
-   is NULL.  LL records the first two operations, for
-   frame_base_of_location_expression, the last one, and the number of
-   operations.  If OK_TO_HARVEST is true and Fjalar's evaluator cannot apply
-   OP, also makes the location of ENTRY, if it is a formal parameter,
-   unreadable.  Examples of such an operation are one that reads an
-   unreadable register, DW_OP_stack_value, and DW_OP_plus (the evaluator has
-   no operand stack).  fjalar_harvest_piece handles DW_OP_piece.  */
-void
-fjalar_record_location_op (int ok_to_harvest, dwarf_entry *entry,
-			   location_list *ll, unsigned op)
+/* The hooks in decode_location_expression record and harvest the location
+   expression that it decodes, according to the state below, which
+   fjalar_begin_location_expression or fjalar_begin_loc_list_entry sets
+   before the call and fjalar_end_location_expression (or a hook that calls
+   it) resets after it.  In the default state, which every other caller of
+   decode_location_expression sees, such as display_debug_frames, the hooks
+   record and harvest nothing.  */
+
+/* True while a caller of decode_location_expression has begun a location
+   expression and not yet ended it.  */
+static bool loc_expr_in_progress;
+/* True if the hooks are permitted to harvest the location expression.  */
+static bool loc_expr_ok_to_harvest;
+/* The entry whose attribute's value is the location expression, or NULL,
+   as for an entry of a location list.  */
+static dwarf_entry *loc_expr_entry;
+/* The operations of the location expression, or NULL to record none.  */
+static location_list *loc_expr_ll;
+/* The number of DW_OP_entry_value operations whose nested location
+   expression decode_location_expression is decoding.  While it is
+   nonzero, the hooks record and harvest nothing, because a nested
+   expression is evaluated in the caller's frame, not as part of the
+   location.  */
+static int loc_expr_suspended;
+
+/* Returns true if the hooks are permitted to harvest the current
+   operation.  */
+static bool
+loc_expr_harvesting (void)
 {
+  return loc_expr_ok_to_harvest && loc_expr_suspended == 0;
+}
+
+/* Returns the location_list that records the current operation, or NULL
+   if none does.  */
+static location_list *
+loc_expr_recording (void)
+{
+  return loc_expr_suspended == 0 ? loc_expr_ll : NULL;
+}
+
+/* Sets the state for decoding a location expression, of which LL records
+   the operations unless LL is NULL.  */
+static void
+begin_location_expression (dwarf_entry *entry, int ok_to_harvest,
+			   location_list *ll)
+{
+  tl_assert (!loc_expr_in_progress);
+  loc_expr_in_progress = true;
+  loc_expr_ok_to_harvest = ok_to_harvest;
+  loc_expr_entry = entry;
+  loc_expr_ll = ll;
+  loc_expr_suspended = 0;
+}
+
+/* Begins the location expression that is the value of an attribute of
+   ENTRY.  The hooks harvest it if OK_TO_HARVEST is true, and record its
+   operations, for fjalar_harvest_frame_base_expression, if RECORD is
+   true.  */
+void
+fjalar_begin_location_expression (dwarf_entry *entry, int ok_to_harvest,
+				  bool record)
+{
+  begin_location_expression (entry, ok_to_harvest,
+			     record
+			     ? VG_(calloc) ("dwarf.c: read_and_display_attr_value",
+					    sizeof (location_list), 1)
+			     : NULL);
+}
+
+/* Ends the location expression that fjalar_begin_location_expression
+   began, and frees its record.  */
+void
+fjalar_end_location_expression (void)
+{
+  tl_assert (loc_expr_in_progress);
+  VG_(free) (loc_expr_ll);
+  loc_expr_in_progress = false;
+  loc_expr_ok_to_harvest = false;
+  loc_expr_entry = NULL;
+  loc_expr_ll = NULL;
+}
+
+/* Suspends recording and harvesting for the nested location expression of
+   a DW_OP_entry_value operation.  */
+void
+fjalar_suspend_location_expression (void)
+{
+  loc_expr_suspended++;
+}
+
+/* Resumes what fjalar_suspend_location_expression suspended.  */
+void
+fjalar_resume_location_expression (void)
+{
+  tl_assert (loc_expr_suspended > 0);
+  loc_expr_suspended--;
+}
+
+/* Records OP, the next operation of the location expression, if the
+   location expression is being recorded.  The record holds the first two
+   operations, for frame_base_of_location_expression, the last one, and the
+   number of operations.  If harvesting is permitted and Fjalar's evaluator
+   cannot apply OP, also makes the location of the entry, if it is a formal
+   parameter, unreadable.  Examples of such an operation are one that reads
+   an unreadable register, DW_OP_stack_value, and DW_OP_plus (the evaluator
+   has no operand stack).  fjalar_harvest_piece handles DW_OP_piece.  */
+void
+fjalar_record_location_op (unsigned op)
+{
+  location_list *ll = loc_expr_recording ();
+
   if (ll)
     {
       if (ll->num_ops == 0)
@@ -100,52 +190,91 @@ fjalar_record_location_op (int ok_to_harvest, dwarf_entry *entry,
       ll->num_ops++;
     }
 
-  if (ok_to_harvest && location_op_kind_of (op) == LOC_OP_UNSUPPORTED)
-    harvest_formal_param_location_unsupported (entry);
+  if (loc_expr_harvesting () && location_op_kind_of (op) == LOC_OP_UNSUPPORTED)
+    harvest_formal_param_location_unsupported (loc_expr_entry);
+}
+
+/* Harvests ADDRESS, the operand of a DW_OP_addr operation, as the address
+   of the entry, if harvesting is permitted.  */
+void
+fjalar_harvest_variable_addr (dwarf_vma address)
+{
+  if (loc_expr_harvesting ())
+    harvest_variable_addr_value (loc_expr_entry, address);
+}
+
+/* Harvests OP, which is DW_OP_deref or one of DW_OP_reg0 through
+   DW_OP_reg31, as the location of the entry, if harvesting is
+   permitted.  */
+void
+fjalar_harvest_location_atom (unsigned op)
+{
+  if (loc_expr_harvesting ())
+    harvest_formal_param_location_atom (loc_expr_entry, op, 0);
+}
+
+/* Records VALUE, the operand of a DW_OP_consts operation, if the location
+   expression is being recorded and the operation is its second one, for
+   frame_base_of_location_expression.  */
+void
+fjalar_record_consts (dwarf_signed_vma value)
+{
+  location_list *ll = loc_expr_recording ();
+
+  if (ll && ll->num_ops == 2)
+    ll->second_operand = value;
 }
 
 /* Harvests the operand VALUE of a DW_OP_plus_uconst operation in the
-   location of ENTRY, which is either a formal parameter or a member.  */
+   location of the entry, which is either a formal parameter or a member,
+   if harvesting is permitted.  */
 void
-fjalar_harvest_plus_uconst (dwarf_entry *entry, dwarf_vma value)
+fjalar_harvest_plus_uconst (dwarf_vma value)
 {
-  harvest_formal_param_location_atom (entry, DW_OP_plus_uconst, value);
-  harvest_data_member_location (entry, value);
-}
-
-/* Records OFFSET, the operand of OP, which is DW_OP_fbreg or one of
-   DW_OP_breg0 through DW_OP_breg31, in LL, unless LL is NULL.  If
-   OK_TO_HARVEST is true, also harvests OP and OFFSET as the location of
-   ENTRY.  REGNO is the number of OP's register, or -1 for DW_OP_fbreg.  */
-void
-fjalar_record_offset_op (int ok_to_harvest, dwarf_entry *entry,
-			 location_list *ll, unsigned op,
-			 dwarf_signed_vma offset, int regno)
-{
-  if (ll)
-    ll->atom_offset = offset;
-  if (ok_to_harvest)
+  if (loc_expr_harvesting ())
     {
-      harvest_local_var_offset (entry, offset, regno);
-      harvest_formal_param_location_atom (entry, op, offset);
+      harvest_formal_param_location_atom (loc_expr_entry, DW_OP_plus_uconst,
+					  value);
+      harvest_data_member_location (loc_expr_entry, value);
     }
 }
 
-/* Harvests a DW_OP_piece operation of SIZE bytes in the location of ENTRY.
-   IS_LAST_OP is true if the piece is the last operation of the location
-   expression.
+/* Records OFFSET, the operand of OP, which is DW_OP_fbreg or one of
+   DW_OP_breg0 through DW_OP_breg31, if the location expression is being
+   recorded.  If harvesting is permitted, also harvests OP and OFFSET as
+   the location of the entry.  REGNO is the number of OP's register, or -1
+   for DW_OP_fbreg.  */
+void
+fjalar_record_offset_op (unsigned op, dwarf_signed_vma offset, int regno)
+{
+  location_list *ll = loc_expr_recording ();
+
+  if (ll)
+    ll->atom_offset = offset;
+  if (loc_expr_harvesting ())
+    {
+      harvest_local_var_offset (loc_expr_entry, offset, regno);
+      harvest_formal_param_location_atom (loc_expr_entry, op, offset);
+    }
+}
+
+/* Harvests a DW_OP_piece operation of SIZE bytes in the location of the
+   entry, if harvesting is permitted.  IS_LAST_OP is true if the piece is
+   the last operation of the location expression.
    Fjalar can read a location that consists of one piece, if that piece is
    the whole parameter; extractOneFormalParameterVar checks the size and
    that the piece has a location (a piece with no preceding operation is
    optimized out).  A piece that is not the last operation means that the
    parameter is split.  A piece of size 0 covers no bytes.  */
 void
-fjalar_harvest_piece (dwarf_entry *entry, dwarf_vma size, bool is_last_op)
+fjalar_harvest_piece (dwarf_vma size, bool is_last_op)
 {
+  if (!loc_expr_harvesting ())
+    return;
   if (is_last_op && size != 0)
-    harvest_formal_param_location_piece (entry, size);
+    harvest_formal_param_location_piece (loc_expr_entry, size);
   else
-    harvest_formal_param_location_unsupported (entry);
+    harvest_formal_param_location_unsupported (loc_expr_entry);
 }
 
 /* Attributes.  */
@@ -173,17 +302,6 @@ fjalar_is_location_list_form (unsigned long attribute, unsigned long form,
   return (dwarf_version < 4
 	  && (form == DW_FORM_data4 || form == DW_FORM_data8)
 	  && attribute != DW_AT_data_member_location);
-}
-
-/* Returns true if read_and_display_attr_value is permitted to harvest the
-   value of ATTRIBUTE of ENTRY: if PASS2 is true, ENTRY is not in a skipped
-   subtree, and typedata.c records ATTRIBUTE for ENTRY.  Returns false if
-   ENTRY is NULL.  */
-int
-fjalar_ok_to_harvest (dwarf_entry *entry, unsigned long attribute, int pass2)
-{
-  return !ignore_die_entries && pass2
-	 && entry_is_listening_for_attribute (entry, attribute);
 }
 
 /* Harvests OFFSET, the .debug_info offset of the DIE that ATTRIBUTE of
@@ -253,19 +371,17 @@ fjalar_harvest_attribute (dwarf_entry *entry, int ok_to_harvest,
     }
 }
 
-/* Harvests the location expression that LL describes as the frame base of
-   ENTRY, if OK_TO_HARVEST is true and ATTRIBUTE is DW_AT_frame_base, then
-   frees LL.  LL describes the value of ATTRIBUTE of ENTRY.  Other
-   attributes of a function, such as DW_AT_static_link, must not overwrite
-   its frame base.  */
+/* Harvests the location expression that fjalar_begin_location_expression
+   began and recorded, which is the value of ATTRIBUTE, as the frame base of
+   the entry, if harvesting is permitted and ATTRIBUTE is DW_AT_frame_base.
+   Then ends the location expression.  Other attributes of a function, such
+   as DW_AT_static_link, must not overwrite its frame base.  */
 void
-fjalar_harvest_frame_base_expression (dwarf_entry *entry, int ok_to_harvest,
-				      unsigned long attribute,
-				      location_list *ll)
+fjalar_harvest_frame_base_expression (unsigned long attribute)
 {
-  if (ok_to_harvest && attribute == DW_AT_frame_base)
-    harvest_frame_base_expression (entry, ll);
-  VG_(free) (ll);
+  if (loc_expr_ok_to_harvest && attribute == DW_AT_frame_base)
+    harvest_frame_base_expression (loc_expr_entry, loc_expr_ll);
+  fjalar_end_location_expression ();
 }
 
 /* If OFFSET, the value of ATTRIBUTE of ENTRY, whose form is FORM, is a
@@ -307,6 +423,21 @@ static unsigned long num_relevant_entries = 0;
 static unsigned long next_entry_index;
 /* The compilation unit of the DIEs that the second pass records.  */
 static compile_unit *cur_comp_unit;
+/* The entry that the second pass recorded for the DIE whose attributes
+   process_debug_info is reading, or NULL if it recorded none.  It is NULL
+   during the first pass, in a skipped subtree, and outside
+   process_debug_info.  */
+static dwarf_entry *cur_entry;
+
+/* Returns the entry that the second pass recorded for the DIE whose
+   attributes process_debug_info is reading, or NULL if it recorded none,
+   as during the first pass.  read_and_display_attr_value harvests the
+   DIE's attributes into the entry.  */
+dwarf_entry *
+fjalar_current_entry (void)
+{
+  return cur_entry;
+}
 
 /* Starts the DIEs of a compilation unit, none of which is skipped yet.  */
 void
@@ -329,14 +460,12 @@ fjalar_end_children (int level)
     }
 }
 
-/* Counts the DIE at offset DIE_OFFSET, whose tag is TAG, if DO_LOC is true
-   and Fjalar records the DIE.  If DO_LOC is false, records the DIE in
-   dwarf_entry_array and returns its entry, or returns NULL if Fjalar does
-   not record it.  LEVEL is the DIE's level in the tree of DIEs, and
-   HAS_CHILDREN is true if the DIE has children.  */
-dwarf_entry *
-fjalar_record_die (unsigned long tag, int has_children, int level,
-		   unsigned long die_offset, bool do_loc)
+/* Counts or records the DIE as fjalar_record_die describes, and returns
+   the DIE's entry, or NULL if Fjalar does not record the DIE in
+   dwarf_entry_array.  */
+static dwarf_entry *
+record_die (unsigned long tag, int has_children, int level,
+	    unsigned long die_offset, bool do_loc)
 {
   dwarf_entry *e;
 
@@ -380,6 +509,19 @@ fjalar_record_die (unsigned long tag, int has_children, int level,
   return e;
 }
 
+/* Counts the DIE at offset DIE_OFFSET, whose tag is TAG, if DO_LOC is true
+   and Fjalar records the DIE.  If DO_LOC is false, records the DIE in
+   dwarf_entry_array.  Sets the current entry (see fjalar_current_entry)
+   to the DIE's entry, or to NULL if Fjalar does not record the DIE in
+   dwarf_entry_array.  LEVEL is the DIE's level in the tree of DIEs, and
+   HAS_CHILDREN is true if the DIE has children.  */
+void
+fjalar_record_die (unsigned long tag, int has_children, int level,
+		   unsigned long die_offset, bool do_loc)
+{
+  cur_entry = record_die (tag, has_children, level, die_offset, do_loc);
+}
+
 /* Ends a pass over the .debug_info section, which has NUM_UNITS
    compilation units.  After the first pass, in which DO_LOC is true,
    allocates dwarf_entry_array.  After the second pass, creates the links
@@ -387,6 +529,7 @@ fjalar_record_die (unsigned long tag, int has_children, int level,
 void
 fjalar_debug_info_end (bool do_loc, unsigned int num_units)
 {
+  cur_entry = NULL;
   if (do_loc)
     {
       FJALAR_DPRINTF ("Number of relevant entries: %lu\n\n",
@@ -534,30 +677,37 @@ fjalar_record_loc_list_base_address (dwarf_vma address)
   loc_list_base_is_tombstone = (address == TOMBSTONE_ADDRESS);
 }
 
-/* Returns a new location list entry, for the location list at OFFSET in
-   the .debug_loc section, whose addresses are BEGIN through END.  */
-location_list *
-fjalar_new_loc_list_entry (dwarf_vma offset, dwarf_vma begin, dwarf_vma end)
+/* Begins the location expression of an entry of the location list at
+   OFFSET in the .debug_loc section, whose addresses are BEGIN through END.
+   The hooks record the location expression in a new location_list, and
+   they harvest it, though they have no entry to harvest it into.  */
+void
+fjalar_begin_loc_list_entry (dwarf_vma offset, dwarf_vma begin,
+			     dwarf_vma end)
 {
   location_list *ll = VG_(calloc) ("dwarf.c: display_loc_list",
 				   sizeof (location_list), 1);
   ll->offset = offset;
   ll->begin = begin;
   ll->end = end;
-  return ll;
+  begin_location_expression (NULL, true, ll);
 }
 
-/* Harvests LL, an entry of the location list at OFFSET in the .debug_loc
-   section, and takes ownership of it.  A tombstone base address means
-   that the entry describes code that the linker discarded, so the entry's
-   addresses are meaningless, and Fjalar ignores the entry.  */
+/* Harvests the entry of the location list at OFFSET in the .debug_loc
+   section that fjalar_begin_loc_list_entry began, and ends its location
+   expression.  A tombstone base address means that the entry describes
+   code that the linker discarded, so the entry's addresses are
+   meaningless, and Fjalar ignores the entry.  */
 void
-fjalar_harvest_loc_list_entry (location_list *ll, dwarf_vma offset)
+fjalar_harvest_loc_list_entry (dwarf_vma offset)
 {
-  if (loc_list_base_is_tombstone)
-    VG_(free) (ll);
-  else
-    harvest_location_list_entry (ll, offset);
+  if (!loc_list_base_is_tombstone)
+    {
+      /* harvest_location_list_entry takes ownership of the location_list.  */
+      harvest_location_list_entry (loc_expr_ll, offset);
+      loc_expr_ll = NULL;
+    }
+  fjalar_end_location_expression ();
 }
 
 // Comparison function for VG_(ssort) on location list offsets.
