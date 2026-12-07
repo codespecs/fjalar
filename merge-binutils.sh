@@ -134,16 +134,7 @@ if [ "$toplevel" != "$FJALARDIR" ]; then
   echo "$0: $FJALARDIR is not the top level of a git clone." >&2
   exit 1
 fi
-# REVISION is a shell script, so sourcing it handles quoting and comments.
-BUOLDVER=$(source "$FJALARDIR/valgrind/REVISION" && printf '%s' "${BINUTILS_VERSION-}")
-BUOLDVER=${BUOLDVER%$'\r'}
-if [ -z "$BUOLDVER" ]; then
-  echo "$0: no BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" >&2
-  echo "Add a line \"export BINUTILS_VERSION=OLDVER\" to that file, where OLDVER" >&2
-  echo "is the Binutils version of Fjalar's readelf code, then re-run this script." >&2
-  exit 1
-fi
-check_version "BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" "$BUOLDVER"
+BUOLDVER=$(fjalar_binutils_version)
 if [ "$BUOLDVER" = "$BUNEWVER" ] && [ "$trial" = false ]; then
   echo "$0: Fjalar's readelf code is already from Binutils $BUNEWVER" >&2
   echo "There is nothing to merge.  To merge a newer version, pass it as NEWVER." >&2
@@ -213,6 +204,12 @@ tmpindex=$tmpdir/index
 # A temporary file in $OUTDIR, so that "mv" can replace the diff atomically.
 diff_tmp=$(mktemp "$OUTDIR/binutils-Fjalar.diff.XXXXXX")
 trap 'rm -rf "$tmpdir" "$diff_tmp"' EXIT
+
+# The script's commits are only for the merge, so they have a fixed author
+# and committer.  Without one, "git commit-tree" fails where Git has no
+# identity configured, as in CI.
+export GIT_AUTHOR_NAME=merge-binutils.sh GIT_AUTHOR_EMAIL=merge-binutils.sh@localhost
+export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
 
 # Usage: binutils_commit DIR [PARENT]
 # Prints the name of a new commit, with parent PARENT if it is given, that
