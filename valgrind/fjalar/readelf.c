@@ -267,20 +267,17 @@ static bool do_notes = false;
 static bool do_archive_index = false;
 static bool check_all = false;
 static bool is_32bit_elf = false;
+static bool decompress_dumps = false;
 static bool do_not_show_symbol_truncation = true;
+static bool do_demangle = false;	/* Pretty print C++ symbol names.  */
 static bool process_links = false;
 static bool dump_any_debugging = false;
-static int sym_base = 0;
-
-#if 0 // This code is not needed for Fjalar.
-static bool decompress_dumps = false;
-static bool do_demangle = false;	/* Pretty print C++ symbol names.  */
 static int demangle_flags = DMGL_ANSI | DMGL_PARAMS;
+static int sym_base = 0;
 
 static char *dump_ctf_parent_name;
 static char *dump_ctf_symtab_name;
 static char *dump_ctf_strtab_name;
-#endif
 
 struct group_list
 {
@@ -607,7 +604,7 @@ print_vma (bfd_vma vma, print_mode mode)
 
     case DEC_5:
       if (vma <= 99999)
-	return printf ("%5" BFD_VMA_FMT "u", vma);
+	return printf ("%5" BFD_VMA_FMT "d", vma);
       /* Fall through.  */
     case PREFIX_HEX:
       nc = printf ("0x");
@@ -622,7 +619,7 @@ print_vma (bfd_vma vma, print_mode mode)
       return nc + printf ("%05" BFD_VMA_FMT "x", vma);
 
     case DEC:
-      return printf ("%" BFD_VMA_FMT "u", vma);
+      return printf ("%" BFD_VMA_FMT "d", vma);
 
     case UNSIGNED:
       return printf ("%" BFD_VMA_FMT "u", vma);

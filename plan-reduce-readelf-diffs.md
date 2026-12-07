@@ -8,16 +8,15 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-06, after PR 10
-landed:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-07, after PR 13:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     128 |   260 |      90 |        28 |
-| `readelf.c` |      58 |   131 |       9 |         7 |
+| `dwarf.c`   |     121 |   245 |      77 |        22 |
+| `readelf.c` |      53 |   123 |       4 |         4 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| total       |     191 |   412 |      99 |        35 |
+| total       |     179 |   389 |      81 |        26 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -27,14 +26,15 @@ is the number of conflicts in a merge of 2.47.
 The remaining changed lines fall into these categories, roughly in
 decreasing order of how cheaply they can be eliminated.
 
-1. **Output changes, warning fixes, and cosmetic edits**: changes to what
-   the files print (two `error` calls in `readelf.c` that print with
-   `FJALAR_DPRINTF` instead, the commented-out "Unit Type" output in
-   `process_debug_info`, `"("` instead of `"\t("` before a location
-   expression, and a `printf (")\n")` added to `display_debug_frames`),
+1. **Output changes and real fixes**: changes to what the files print
+   (two `error` calls in `readelf.c` that print with `FJALAR_DPRINTF`
+   instead, and `"("` instead of `"\t("` before a location expression),
    real fixes (such as `%*s` -> `%.*s` in the `DW_MACINFO_*` output, which
    fixes an upstream bug that 2.47 still has), and comment blocks that
-   explain semantic changes (category 4).
+   explain semantic changes (category 4).  2.47 prints the two `error`
+   messages only if `dump_reloc` is true, so the merge can restore the
+   `error` calls.  PR 13 restored upstream's code where Fjalar's change
+   only fixed a warning or was cosmetic (see "Phase 2").
 2. **Fjalar code replacing upstream code**: Fjalar's versions of
    `display_debug_loc`, `display_debug_section`, and
    `process_section_contents` are in the wrappers.  What remains in the
@@ -107,6 +107,30 @@ Verification for every PR:
 - `./check-hook-counts.sh` reports no changes, or each one is explained,
   such as a hook that moved into a helper in a wrapper.
 - CI passes on Ubuntu and Rocky Linux.
+
+## Phase 2: warning fixes and cosmetic edits (low risk)
+
+PR 13 restored upstream's code in these places:
+
+- In `readelf.c`, the declarations of `decompress_dumps`, `do_demangle`,
+  `demangle_flags`, and the `dump_ctf_*` variables, which Fjalar had put in
+  an `#if 0` block.  Fjalar does not use them, and the shim `sysdep.h`
+  disables `-Wunused-variable`.
+- In `readelf.c`'s `print_vma`, `BFD_VMA_FMT "d"`, which Fjalar had changed
+  to `"u"`.  `fjalar.am` disables `-Wformat-signedness` for the copies.
+- In `dwarf.c`, the arguments of 4 `printf` calls in `display_debug_frames`
+  and `frame_display_row`, to which Fjalar had added casts, and the `error`
+  call in `xcrealloc`, which Fjalar had replaced with `fprintf (stderr,
+  ...)`.
+- In `dwarf.c`, the "Unit Type" output of `process_debug_info` for a
+  DWARF 5 compilation unit, which Fjalar had commented out.  This changes
+  the output of `--fjalar-debug-dump` to match `readelf`'s.
+- In `dwarf.c`, `display_debug_frames` without the `printf (")\n")` that
+  Fjalar had added before each FDE, which printed a line that contained
+  only `)`.  This changes the output of `--fjalar-debug-dump` to match
+  `readelf`'s.
+
+PR 13 removed 9 of the 35 conflicts in the trial merge of 2.47.
 
 ## Phase 3: move Fjalar code out of vendored files (medium risk, high payoff)
 
@@ -266,8 +290,9 @@ these, in the comment at the top of the shim `sysdep.h`:
 | 10 | Parameter threading                 | higher |       30 |     54 |
 | 11 | Document the conventions            | low    |        0 |      0 |
 | 12 | Check the diff size in CI           | low    |        0 |      0 |
+| 13 | Warning fixes and cosmetic edits    | low    |        ? |     41 |
 
-PRs 1 through 11 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 12 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line
@@ -285,3 +310,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | PR 8                |     230 |   495 |     120 |        58 |
 | PR 9                |     205 |   445 |     120 |        45 |
 | PR 10               |     191 |   412 |      99 |        35 |
+| PR 13               |     179 |   389 |      81 |        26 |
