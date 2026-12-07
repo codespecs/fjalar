@@ -123,7 +123,10 @@ the old version from `BINUTILS_VERSION` in `valgrind/REVISION`.  So in
 step 7 of each hop, after the local tests pass and before pushing, update
 `valgrind/REVISION` to the hop's new version (the
 `# Binutils version 2.40, released ...` comment and
-`export BINUTILS_VERSION=2.40`, for the first hop) and commit, with commit
+`export BINUTILS_VERSION=2.40`, for the first hop), run
+`./check-binutils-diff-size.sh --update`, which records the size of
+Fjalar's changes to the hop's new version in `binutils-diff-size.goal` for
+CI's check, and commit, with commit
 message "Upgrade Binutils (readelf) from 2.39 to 2.40" (for the first hop).  If step 2 created a local
 `regtest-expected/<os>.txt`, do not commit it:  git does not ignore it, so
 `git add -A` would commit it.  Do steps 1, 2, and 8 only once.
@@ -432,7 +435,8 @@ or link with the shim, as SFrame code, which needs `libsframe`, does not.
      tool is linked with `-nodefaultlibs`.)
    - Commit the hop (see the note about hops above).  Then push the branch
      and confirm GitHub Actions CI passes (Ubuntu and Rocky Linux: build,
-     regtest, and Kvasir jobs).
+     regtest, and Kvasir jobs, and the `binutils_diff_size` job, which
+     checks `binutils-diff-size.goal`).
 
 8. **Finish.**  (The last hop has already updated `valgrind/REVISION` to
    2.47.)

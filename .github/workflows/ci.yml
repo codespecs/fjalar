@@ -59,6 +59,39 @@ jobs:
       - name: check-valgrind-whitespace.sh
         run: ./check-valgrind-whitespace.sh --valgrind=../valgrind-old
 
+  # This job checks that the size of Fjalar's changes to its copies of Binutils
+  # files is the size that binutils-diff-size.goal records; see
+  # check-binutils-diff-size.sh.
+  binutils_diff_size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download Binutils
+        shell: bash
+        run: |
+          FJALARDIR=$PWD
+          source ./binutils-common.sh
+          # A failure in a command substitution that is an argument would not
+          # stop the step.
+          version=$(fjalar_binutils_version)
+          # ftp.gnu.org is sometimes slow or unavailable.  A failed download
+          # leaves no file that a later attempt would reuse.
+          for attempt in 1 2 3; do
+            if ./download-binutils.sh "$version"; then
+              exit 0
+            fi
+            echo "download-binutils.sh failed (attempt $attempt of 3)." >&2
+            if [ "$attempt" -lt 3 ]; then
+              sleep 60
+            fi
+          done
+          exit 1
+      - name: check-binutils-diff-size.sh
+        run: ./check-binutils-diff-size.sh
+
   # Daikon requires JDK 21 or later.  Beyond that, the JDK version doesn't
   # matter, but these Docker images happen to use different underlying OS
   # versions.

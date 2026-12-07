@@ -229,9 +229,14 @@ without beginning a location expression.
   output.  Each one that upstream accepts disappears from Fjalar's diff at
   the next merge.  Reporting them is outward-facing, so it is not part of the
   plan's required work.
-- **Prevent regressions.**  Add a CI job, or a check in
-  `merge-binutils.sh --trial`, that reports the size of the diff against
-  pristine Binutils, so that a growth is noticed in review.
+- **Prevent regressions.**  PR 12 added `check-binutils-diff-size.sh`,
+  which compares the table of Fjalar's changes that
+  `./merge-binutils.sh --trial OLDVER` prints with the table in
+  `binutils-diff-size.goal`, and a CI job, `binutils_diff_size`, that runs
+  it.  A PR that changes the size of Fjalar's changes fails the job unless
+  it also updates the goal file (with `--update`), so a reviewer sees the
+  change in the PR's diff.  An upgrade updates the goal file too, because
+  the goal file names the Binutils version.
 
 ## Phase 6: document the conventions
 
@@ -260,8 +265,9 @@ these, in the comment at the top of the shim `sysdep.h`:
 | 9  | `#if 0` blocks                      | medium |        ? |     50 |
 | 10 | Parameter threading                 | higher |       30 |     54 |
 | 11 | Document the conventions            | low    |        0 |      0 |
+| 12 | Check the diff size in CI           | low    |        0 |      0 |
 
-PRs 1 through 10 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 11 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line

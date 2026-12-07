@@ -134,16 +134,7 @@ if [ "$toplevel" != "$FJALARDIR" ]; then
   echo "$0: $FJALARDIR is not the top level of a git clone." >&2
   exit 1
 fi
-# REVISION is a shell script, so sourcing it handles quoting and comments.
-BUOLDVER=$(source "$FJALARDIR/valgrind/REVISION" && printf '%s' "${BINUTILS_VERSION-}")
-BUOLDVER=${BUOLDVER%$'\r'}
-if [ -z "$BUOLDVER" ]; then
-  echo "$0: no BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" >&2
-  echo "Add a line \"export BINUTILS_VERSION=OLDVER\" to that file, where OLDVER" >&2
-  echo "is the Binutils version of Fjalar's readelf code, then re-run this script." >&2
-  exit 1
-fi
-check_version "BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" "$BUOLDVER"
+BUOLDVER=$(fjalar_binutils_version)
 if [ "$BUOLDVER" = "$BUNEWVER" ] && [ "$trial" = false ]; then
   echo "$0: Fjalar's readelf code is already from Binutils $BUNEWVER" >&2
   echo "There is nothing to merge.  To merge a newer version, pass it as NEWVER." >&2

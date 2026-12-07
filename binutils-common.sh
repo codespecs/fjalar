@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 
-# This file defines what merge-binutils.sh, download-binutils.sh, and
-# build-binutils-readelf.sh have in common.  Each of them sources it.
+# This file defines what merge-binutils.sh, download-binutils.sh,
+# build-binutils-readelf.sh, and check-binutils-diff-size.sh have in common.
+# Each of them sources it.
 
 # The directory in which the scripts download, extract, and build Binutils.
 BUTMP=/tmp/$USER/binutils
@@ -47,4 +48,24 @@ check_version() {
     echo "$0: $1 must be a version number such as 2.42, not \"$2\"" >&2
     exit 2
   fi
+}
+
+# Usage: fjalar_binutils_version
+# Prints BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION, the version of
+# Binutils that Fjalar's copies of Binutils files come from, such as 2.39.
+# Exits with status 1, after printing a message, if the file does not set
+# BINUTILS_VERSION, and with status 2 if its value is not a version number.
+fjalar_binutils_version() {
+  local version
+  # REVISION is a shell script, so sourcing it handles quoting and comments.
+  version=$(source "$FJALARDIR/valgrind/REVISION" && printf '%s' "${BINUTILS_VERSION-}")
+  version=${version%$'\r'}
+  if [ -z "$version" ]; then
+    echo "$0: no BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" >&2
+    echo "Add a line \"export BINUTILS_VERSION=OLDVER\" to that file, where OLDVER" >&2
+    echo "is the Binutils version of Fjalar's readelf code, then re-run this script." >&2
+    exit 1
+  fi
+  check_version "BINUTILS_VERSION in $FJALARDIR/valgrind/REVISION" "$version"
+  printf '%s\n' "$version"
 }

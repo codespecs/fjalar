@@ -46,6 +46,8 @@
      another hook reads it.
    - Prefer leaving upstream code compiled but unused to disabling it with
      #if 0.
+   - A change that changes the size of Fjalar's changes to the copies also
+     updates binutils-diff-size.goal; see check-binutils-diff-size.sh.
 
    The directory that contains this file precedes "include" on the include
    path, so this file and the others in the directory hide the Binutils

@@ -1091,6 +1091,15 @@ a location expression begins without ending.
 
 After you have completed the source merge,
 update the ``@code{export BINUTILS_VERSION=}'' line in @file{fjalar/valgrind/REVISION}.
+Also record the size of Fjalar's changes to the new version in
+@file{binutils-diff-size.goal}, which CI compares with the size of the
+changes (@pxref{Hints to modifying dwarf.c and readelf.c}):
+
+@example
+$INV/fjalar/check-binutils-diff-size.sh --update
+@end example
+
+@noindent
 Then proceed to @ref{Compiling and Testing}.
 
 
@@ -1167,6 +1176,22 @@ calls @code{fjalar_record_die} for each debugging information entry (DIE),
 and @code{fjalar_record_die} saves Fjalar's entry for the DIE;
 @code{read_and_display_attr_value} gets that entry by calling
 @code{fjalar_current_entry} rather than from a parameter.
+
+Each changed line of a copied file can conflict with upstream's changes at
+the next merge.  File @file{binutils-diff-size.goal} records the size of
+Fjalar's changes to the copied files:  for each file, the number of runs of
+consecutive changed lines, of added lines, and of removed lines.  A CI job
+runs @command{check-binutils-diff-size.sh}, which fails if the size of the
+changes differs from the recorded size.  If a change to a copied file is
+intended, run
+
+@example
+$INV/fjalar/check-binutils-diff-size.sh --update
+@end example
+
+@noindent
+and commit the updated @file{binutils-diff-size.goal}, so that a reviewer
+sees the change in size.
 
 One complication is that Valgrind is compiled with many more
 compiler warning options than Binutils.  Currently, this list is:
