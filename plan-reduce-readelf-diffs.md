@@ -141,8 +141,10 @@ which Fjalar had added to `decode_location_expression`,
 `read_and_display_attr_value`, and `read_and_display_attr`, with state in
 `dwarf_wrapper.c`, so the 3 signatures and the 10 compiled call sites are
 upstream's again.  `fjalar_record_die` saves the entry of the DIE that
-`process_debug_info` reads, and `read_and_display_attr_value` gets it from
-`fjalar_current_entry`.  The `pass2` parameter was redundant, because that
+`process_debug_info` reads, `read_and_display_attr_value` gets it from
+`fjalar_current_entry`, and `fjalar_end_die` clears it after the DIE's
+attributes, so that no entry remains current after an early return of
+`process_debug_info`.  The `pass2` parameter was redundant, because that
 entry is NULL during the first pass.  A caller of
 `decode_location_expression` that harvests begins and ends the location
 expression with a hook, such as `fjalar_begin_location_expression` and
@@ -216,7 +218,8 @@ functions.  The calls of `read_and_display_attr_value` and
 `display_offset_entry_loclists`, and `display_debug_names`), and upstream's
 `display_debug_loc`, which calls some of them, compile unchanged since
 PR 10.  A call in newly enabled code harvests nothing, because it runs
-outside `process_debug_info` or without beginning a location expression.
+while `process_debug_info` is not reading the attributes of a DIE, or
+without beginning a location expression.
 
 ## Phase 5: related improvements
 

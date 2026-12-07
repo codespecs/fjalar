@@ -133,7 +133,8 @@ fjalar_begin_location_expression (dwarf_entry *entry, int ok_to_harvest,
 {
   begin_location_expression (entry, ok_to_harvest,
 			     record
-			     ? VG_(calloc) ("dwarf.c: read_and_display_attr_value",
+			     ? VG_(calloc) ("dwarf_wrapper.c: "
+					    "fjalar_begin_location_expression",
 					    sizeof (location_list), 1)
 			     : NULL);
 }
@@ -425,8 +426,9 @@ static unsigned long next_entry_index;
 static compile_unit *cur_comp_unit;
 /* The entry that the second pass recorded for the DIE whose attributes
    process_debug_info is reading, or NULL if it recorded none.  It is NULL
-   during the first pass, in a skipped subtree, and outside
-   process_debug_info.  */
+   during the first pass, in a skipped subtree, and whenever
+   process_debug_info is not reading the attributes of a DIE, even after
+   it returns early, as on corrupt DWARF.  */
 static dwarf_entry *cur_entry;
 
 /* Returns the entry that the second pass recorded for the DIE whose
@@ -522,6 +524,16 @@ fjalar_record_die (unsigned long tag, int has_children, int level,
   cur_entry = record_die (tag, has_children, level, die_offset, do_loc);
 }
 
+/* Ends the attributes of the DIE that fjalar_record_die began, by setting
+   the current entry (see fjalar_current_entry) to NULL.  Each early
+   return of process_debug_info comes after the attributes of a DIE, so
+   no entry remains current after it.  */
+void
+fjalar_end_die (void)
+{
+  cur_entry = NULL;
+}
+
 /* Ends a pass over the .debug_info section, which has NUM_UNITS
    compilation units.  After the first pass, in which DO_LOC is true,
    allocates dwarf_entry_array.  After the second pass, creates the links
@@ -529,7 +541,6 @@ fjalar_record_die (unsigned long tag, int has_children, int level,
 void
 fjalar_debug_info_end (bool do_loc, unsigned int num_units)
 {
-  cur_entry = NULL;
   if (do_loc)
     {
       FJALAR_DPRINTF ("Number of relevant entries: %lu\n\n",
@@ -679,18 +690,21 @@ fjalar_record_loc_list_base_address (dwarf_vma address)
 
 /* Begins the location expression of an entry of the location list at
    OFFSET in the .debug_loc section, whose addresses are BEGIN through END.
-   The hooks record the location expression in a new location_list, and
-   they harvest it, though they have no entry to harvest it into.  */
+   The hooks record the operations of the location expression in a new
+   location_list, without harvesting them, because the location list
+   belongs to no single entry; fjalar_harvest_loc_list_entry harvests the
+   location_list.  */
 void
 fjalar_begin_loc_list_entry (dwarf_vma offset, dwarf_vma begin,
 			     dwarf_vma end)
 {
-  location_list *ll = VG_(calloc) ("dwarf.c: display_loc_list",
+  location_list *ll = VG_(calloc) ("dwarf_wrapper.c: "
+				   "fjalar_begin_loc_list_entry",
 				   sizeof (location_list), 1);
   ll->offset = offset;
   ll->begin = begin;
   ll->end = end;
-  begin_location_expression (NULL, true, ll);
+  begin_location_expression (NULL, false, ll);
 }
 
 /* Harvests the entry of the location list at OFFSET in the .debug_loc

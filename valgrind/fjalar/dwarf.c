@@ -4193,6 +4193,7 @@ process_debug_info (struct dwarf_section * section,
 					    this_set,
 					    level);
 	    }
+	  fjalar_end_die ();
 
 	  /* If a locview attribute appears before a location one,
 	     make sure we don't associate it with an earlier

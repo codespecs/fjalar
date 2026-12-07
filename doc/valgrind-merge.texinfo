@@ -1073,6 +1073,20 @@ $INV/fjalar/check-hook-counts.sh
 @noindent
 Explain each difference.  The script's header comment gives the details.
 
+Also check that each pair of hooks that begins and ends a location
+expression in @file{dwarf.c} still encloses only the call of
+@code{decode_location_expression} and the code that prints its result.
+The pairs are @code{fjalar_begin_location_expression} with
+@code{fjalar_harvest_frame_base_expression} or
+@code{fjalar_end_location_expression}, in
+@code{read_and_display_attr_value}, and
+@code{fjalar_begin_loc_list_entry} with
+@code{fjalar_harvest_loc_list_entry}, in @code{display_loc_list}.  If
+upstream code between the two hooks of a pair can @code{break},
+@code{continue}, or @code{return}, then move the hooks so that no path
+skips the second one:  Fjalar aborts at the next location expression if
+a location expression begins without ending.
+
 After you have completed the source merge,
 update the ``@code{export BINUTILS_VERSION=}'' line in @file{fjalar/valgrind/REVISION}.
 Then proceed to @ref{Compiling and Testing}.

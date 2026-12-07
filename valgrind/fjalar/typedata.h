@@ -646,6 +646,7 @@ void fjalar_end_children(int level);
 dwarf_entry* fjalar_current_entry(void);
 void fjalar_record_die(unsigned long tag, int has_children, int level,
                        unsigned long die_offset, bool do_loc);
+void fjalar_end_die(void);
 void fjalar_debug_info_end(bool do_loc, unsigned int num_units);
 void fjalar_start_line_table(unsigned long offset);
 void fjalar_record_dir_name(const unsigned char* name);
