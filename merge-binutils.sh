@@ -205,6 +205,12 @@ tmpindex=$tmpdir/index
 diff_tmp=$(mktemp "$OUTDIR/binutils-Fjalar.diff.XXXXXX")
 trap 'rm -rf "$tmpdir" "$diff_tmp"' EXIT
 
+# The script's commits are only for the merge, so they have a fixed author
+# and committer.  Without one, "git commit-tree" fails where Git has no
+# identity configured, as in CI.
+export GIT_AUTHOR_NAME=merge-binutils.sh GIT_AUTHOR_EMAIL=merge-binutils.sh@localhost
+export GIT_COMMITTER_NAME=$GIT_AUTHOR_NAME GIT_COMMITTER_EMAIL=$GIT_AUTHOR_EMAIL
+
 # Usage: binutils_commit DIR [PARENT]
 # Prints the name of a new commit, with parent PARENT if it is given, that
 # contains each file of the Binutils tree DIR that Fjalar has a copy of, at
