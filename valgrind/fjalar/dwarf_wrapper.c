@@ -296,8 +296,8 @@ harvest_piece (dwarf_vma size, bool is_last_op)
    the operand of an earlier operation.  IS_LAST_OP is true if OP is the
    last operation of the location expression.  */
 void
-fjalar_harvest_location_op (unsigned op, const dwarf_vma *uvalue,
-			    const dwarf_signed_vma *svalue, bool is_last_op)
+fjalar_finish_location_op (unsigned op, const dwarf_vma *uvalue,
+			   const dwarf_signed_vma *svalue, bool is_last_op)
 {
   switch (op)
     {

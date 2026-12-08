@@ -186,7 +186,7 @@ of 2.47.
 PR 14 replaced the 8 hooks in the `switch` of `decode_location_expression`
 that harvest or record an operation, such as
 `fjalar_harvest_plus_uconst (uvalue);`, with one hook after the `switch`,
-`fjalar_harvest_location_op`, which dispatches on the operation.  2.47
+`fjalar_finish_location_op`, which dispatches on the operation.  2.47
 changes the `printf` next to each of the 8 hooks, but no line next to the
 new hook.  PR 14 also moved the first of `process_debug_info`'s two passes
 over `.debug_info` from `display_debug_info` to

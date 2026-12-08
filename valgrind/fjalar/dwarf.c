@@ -1798,7 +1798,7 @@ decode_location_expression (unsigned char * data,
 	  /* No way to tell where the next op is, so just bail.  */
 	  return need_frame_base;
 	}
-      fjalar_harvest_location_op (op, &uvalue, &svalue, data == end);
+      fjalar_finish_location_op (op, &uvalue, &svalue, data == end);
 
       /* Separate the ops.  */
       if (data < end)

@@ -101,9 +101,9 @@ fjalar_harvest_section (const char *name, const Elf_Internal_Shdr *section)
    of a section, and it does not free a section after displaying it,
    because Fjalar's harvested data points into some sections, such as
    .debug_str.  Before it displays the .debug_info section, it makes the
-   first of process_debug_info's two passes over the section, because
-   display_debug_info makes only the second.  It returns false if the
-   section has the NOBITS type.  */
+   first of process_debug_info's two passes over the section, if no pass
+   has read the section yet, because display_debug_info makes only the
+   second.  It returns false if the section has the NOBITS type.  */
 static bool
 fjalar_display_debug_section (Elf_Internal_Shdr * section, Filedata * filedata)
 {

@@ -618,9 +618,9 @@ void fjalar_end_location_expression(void);
 void fjalar_suspend_location_expression(void);
 void fjalar_resume_location_expression(void);
 void fjalar_record_location_op(unsigned op);
-void fjalar_harvest_location_op(unsigned op, const dwarf_vma* uvalue,
-                                const dwarf_signed_vma* svalue,
-                                bool is_last_op);
+void fjalar_finish_location_op(unsigned op, const dwarf_vma* uvalue,
+                               const dwarf_signed_vma* svalue,
+                               bool is_last_op);
 bool fjalar_is_location_list_form(unsigned long attribute, unsigned long form,
                                   int dwarf_version);
 void fjalar_harvest_reference(dwarf_entry* entry, unsigned long attribute,
