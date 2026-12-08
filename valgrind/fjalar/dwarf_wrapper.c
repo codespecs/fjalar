@@ -66,6 +66,15 @@ find_cu_tu_set (void *file ATTRIBUTE_UNUSED,
   return NULL;
 }
 
+/* Makes the first of process_debug_info's two passes over the .debug_info
+   section of FILE (see "DIEs" below), if no pass has read the section yet.
+   display_debug_info makes the second pass.  */
+void
+fjalar_load_debug_info (void *file)
+{
+  load_debug_info (file);
+}
+
 /* Location expressions.  */
 
 /* The hooks in decode_location_expression record and harvest the location
@@ -175,7 +184,7 @@ fjalar_resume_location_expression (void)
    cannot apply OP, also makes the location of the entry, if it is a formal
    parameter, unreadable.  Examples of such an operation are one that reads
    an unreadable register, DW_OP_stack_value, and DW_OP_plus (the evaluator
-   has no operand stack).  fjalar_harvest_piece handles DW_OP_piece.  */
+   has no operand stack).  harvest_piece handles DW_OP_piece.  */
 void
 fjalar_record_location_op (unsigned op)
 {
@@ -197,8 +206,8 @@ fjalar_record_location_op (unsigned op)
 
 /* Harvests ADDRESS, the operand of a DW_OP_addr operation, as the address
    of the entry, if harvesting is permitted.  */
-void
-fjalar_harvest_variable_addr (dwarf_vma address)
+static void
+harvest_variable_addr (dwarf_vma address)
 {
   if (loc_expr_harvesting ())
     harvest_variable_addr_value (loc_expr_entry, address);
@@ -207,8 +216,8 @@ fjalar_harvest_variable_addr (dwarf_vma address)
 /* Harvests OP, which is DW_OP_deref or one of DW_OP_reg0 through
    DW_OP_reg31, as the location of the entry, if harvesting is
    permitted.  */
-void
-fjalar_harvest_location_atom (unsigned op)
+static void
+harvest_location_atom (unsigned op)
 {
   if (loc_expr_harvesting ())
     harvest_formal_param_location_atom (loc_expr_entry, op, 0);
@@ -217,8 +226,8 @@ fjalar_harvest_location_atom (unsigned op)
 /* Records VALUE, the operand of a DW_OP_consts operation, if the location
    expression is being recorded and the operation is its second one, for
    frame_base_of_location_expression.  */
-void
-fjalar_record_consts (dwarf_signed_vma value)
+static void
+record_consts (dwarf_signed_vma value)
 {
   location_list *ll = loc_expr_recording ();
 
@@ -229,8 +238,8 @@ fjalar_record_consts (dwarf_signed_vma value)
 /* Harvests the operand VALUE of a DW_OP_plus_uconst operation in the
    location of the entry, which is either a formal parameter or a member,
    if harvesting is permitted.  */
-void
-fjalar_harvest_plus_uconst (dwarf_vma value)
+static void
+harvest_plus_uconst (dwarf_vma value)
 {
   if (loc_expr_harvesting ())
     {
@@ -245,8 +254,8 @@ fjalar_harvest_plus_uconst (dwarf_vma value)
    recorded.  If harvesting is permitted, also harvests OP and OFFSET as
    the location of the entry.  REGNO is the number of OP's register, or -1
    for DW_OP_fbreg.  */
-void
-fjalar_record_offset_op (unsigned op, dwarf_signed_vma offset, int regno)
+static void
+record_offset_op (unsigned op, dwarf_signed_vma offset, int regno)
 {
   location_list *ll = loc_expr_recording ();
 
@@ -267,8 +276,8 @@ fjalar_record_offset_op (unsigned op, dwarf_signed_vma offset, int regno)
    that the piece has a location (a piece with no preceding operation is
    optimized out).  A piece that is not the last operation means that the
    parameter is split.  A piece of size 0 covers no bytes.  */
-void
-fjalar_harvest_piece (dwarf_vma size, bool is_last_op)
+static void
+harvest_piece (dwarf_vma size, bool is_last_op)
 {
   if (!loc_expr_harvesting ())
     return;
@@ -276,6 +285,47 @@ fjalar_harvest_piece (dwarf_vma size, bool is_last_op)
     harvest_formal_param_location_piece (loc_expr_entry, size);
   else
     harvest_formal_param_location_unsupported (loc_expr_entry);
+}
+
+/* Harvests or records OP, the operation of the location expression that
+   decode_location_expression has just decoded, and its operand, if Fjalar
+   uses OP.  *UVALUE is OP's operand if it is unsigned, such as the address
+   of DW_OP_addr, and *SVALUE is OP's operand if it is signed, such as the
+   offset of DW_OP_fbreg.  The function reads at most one of them, the one
+   that holds OP's operand, because the other one is uninitialized or holds
+   the operand of an earlier operation.  IS_LAST_OP is true if OP is the
+   last operation of the location expression.  */
+void
+fjalar_harvest_location_op (unsigned op, const dwarf_vma *uvalue,
+			    const dwarf_signed_vma *svalue, bool is_last_op)
+{
+  switch (op)
+    {
+    case DW_OP_addr:
+      harvest_variable_addr (*uvalue);
+      break;
+    case DW_OP_deref:
+      harvest_location_atom (op);
+      break;
+    case DW_OP_consts:
+      record_consts (*svalue);
+      break;
+    case DW_OP_plus_uconst:
+      harvest_plus_uconst (*uvalue);
+      break;
+    case DW_OP_fbreg:
+      record_offset_op (op, *svalue, -1);
+      break;
+    case DW_OP_piece:
+      harvest_piece (*uvalue, is_last_op);
+      break;
+    default:
+      if (op >= DW_OP_reg0 && op <= DW_OP_reg31)
+	harvest_location_atom (op);
+      else if (op >= DW_OP_breg0 && op <= DW_OP_breg31)
+	record_offset_op (op, *svalue, op - DW_OP_breg0);
+      break;
+    }
 }
 
 /* Attributes.  */

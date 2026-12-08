@@ -618,12 +618,9 @@ void fjalar_end_location_expression(void);
 void fjalar_suspend_location_expression(void);
 void fjalar_resume_location_expression(void);
 void fjalar_record_location_op(unsigned op);
-void fjalar_harvest_variable_addr(dwarf_vma address);
-void fjalar_harvest_location_atom(unsigned op);
-void fjalar_record_consts(dwarf_signed_vma value);
-void fjalar_harvest_plus_uconst(dwarf_vma value);
-void fjalar_record_offset_op(unsigned op, dwarf_signed_vma offset, int regno);
-void fjalar_harvest_piece(dwarf_vma size, bool is_last_op);
+void fjalar_harvest_location_op(unsigned op, const dwarf_vma* uvalue,
+                                const dwarf_signed_vma* svalue,
+                                bool is_last_op);
 bool fjalar_is_location_list_form(unsigned long attribute, unsigned long form,
                                   int dwarf_version);
 void fjalar_harvest_reference(dwarf_entry* entry, unsigned long attribute,
@@ -668,6 +665,9 @@ void fjalar_harvest_symbol(const struct elf_internal_sym* psym,
                            const char* strtab);
 void fjalar_harvest_section(const char* name,
                             const struct elf_internal_shdr* section);
+
+// A function that readelf_wrapper.c calls, which dwarf_wrapper.c defines.
+void fjalar_load_debug_info(void* file);
 
 char binary_search_dwarf_entry_array(unsigned long target_ID, unsigned long* index_ptr);
 void link_array_type_to_members(dwarf_entry* e, unsigned long dist_to_end);

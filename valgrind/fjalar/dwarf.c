@@ -1259,11 +1259,9 @@ decode_location_expression (unsigned char * data,
 	{
 	case DW_OP_addr:
 	  SAFE_BYTE_GET_AND_INC (uvalue, data, pointer_size, end);
-	  fjalar_harvest_variable_addr (uvalue);
 	  printf ("DW_OP_addr: %s", dwarf_vmatoa ("x", uvalue));
 	  break;
 	case DW_OP_deref:
-	  fjalar_harvest_location_atom (op);
 	  printf ("DW_OP_deref");
 	  break;
 	case DW_OP_const1u:
@@ -1308,7 +1306,6 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_consts:
 	  READ_SLEB (svalue, data, end);
-	  fjalar_record_consts (svalue);
 	  printf ("DW_OP_consts: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_dup:
@@ -1365,7 +1362,6 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_plus_uconst:
 	  READ_ULEB (uvalue, data, end);
-	  fjalar_harvest_plus_uconst (uvalue);
 	  printf ("DW_OP_plus_uconst: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_shl:
@@ -1474,7 +1470,6 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_reg29:
 	case DW_OP_reg30:
 	case DW_OP_reg31:
-	  fjalar_harvest_location_atom (op);
 	  printf ("DW_OP_reg%d (%s)", op - DW_OP_reg0,
 		  regname (op - DW_OP_reg0, 1));
 	  break;
@@ -1512,7 +1507,6 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_breg30:
 	case DW_OP_breg31:
 	  READ_SLEB (svalue, data, end);
-	  fjalar_record_offset_op (op, svalue, op - DW_OP_breg0);
 	  printf ("DW_OP_breg%d (%s): %s", op - DW_OP_breg0,
 		  regname (op - DW_OP_breg0, 1), dwarf_vmatoa ("d", svalue));
 	  break;
@@ -1525,7 +1519,6 @@ decode_location_expression (unsigned char * data,
 	case DW_OP_fbreg:
 	  need_frame_base = 1;
 	  READ_SLEB (svalue, data, end);
-	  fjalar_record_offset_op (op, svalue, -1);
 	  printf ("DW_OP_fbreg: %s", dwarf_vmatoa ("d", svalue));
 	  break;
 	case DW_OP_bregx:
@@ -1537,7 +1530,6 @@ decode_location_expression (unsigned char * data,
 	  break;
 	case DW_OP_piece:
 	  READ_ULEB (uvalue, data, end);
-	  fjalar_harvest_piece (uvalue, data == end);
 	  printf ("DW_OP_piece: %s", dwarf_vmatoa ("u", uvalue));
 	  break;
 	case DW_OP_deref_size:
@@ -1806,6 +1798,7 @@ decode_location_expression (unsigned char * data,
 	  /* No way to tell where the next op is, so just bail.  */
 	  return need_frame_base;
 	}
+      fjalar_harvest_location_op (op, &uvalue, &svalue, data == end);
 
       /* Separate the ops.  */
       if (data < end)
@@ -7673,7 +7666,6 @@ display_debug_str (struct dwarf_section *section,
 static int
 display_debug_info (struct dwarf_section *section, void *file)
 {
-  load_debug_info (file); /* The first of Fjalar's two passes.  */
   return process_debug_info (section, file, section->abbrev_sec, false, false);
 }
 

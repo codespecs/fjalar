@@ -8,15 +8,15 @@ conflict.
 
 ## Current state (against pristine 2.39)
 
-Output of `./merge-binutils.sh --trial 2.47` on 2026-12-07, after PR 13:
+Output of `./merge-binutils.sh --trial 2.47` on 2026-12-07, after PR 14:
 
 | File        | Changes | Added | Removed | Conflicts |
 | ----------- | ------: | ----: | ------: | --------: |
-| `dwarf.c`   |     121 |   245 |      77 |        22 |
+| `dwarf.c`   |     113 |   237 |      77 |        15 |
 | `readelf.c` |      53 |   123 |       4 |         4 |
 | `elfcomm.c` |       3 |    17 |       0 |         0 |
 | `elfcomm.h` |       2 |     4 |       0 |         0 |
-| total       |     179 |   389 |      81 |        26 |
+| total       |     171 |   381 |      81 |        19 |
 
 "Changes" is the number of runs of consecutive changed lines.  "Conflicts"
 is the number of conflicts in a merge of 2.47.
@@ -181,9 +181,19 @@ suspends and resumes the hooks, with a counter, so that nested
 `DW_OP_entry_value` operations work.  PR 10 also restored upstream's name
 `entry` for the `abbrev_entry` in the `DW_AT_import` case, which no longer
 shadows a parameter.  It removed 10 of the 45 conflicts in the trial merge
-of 2.47.  The hooks that harvest, such as
-`fjalar_harvest_plus_uconst (uvalue);`, still cause 8 conflicts, because
-each hook is a line next to an upstream change.
+of 2.47.
+
+PR 14 replaced the 8 hooks in the `switch` of `decode_location_expression`
+that harvest or record an operation, such as
+`fjalar_harvest_plus_uconst (uvalue);`, with one hook after the `switch`,
+`fjalar_harvest_location_op`, which dispatches on the operation.  2.47
+changes the `printf` next to each of the 8 hooks, but no line next to the
+new hook.  PR 14 also moved the first of `process_debug_info`'s two passes
+over `.debug_info` from `display_debug_info` to
+`fjalar_display_debug_section`, so `display_debug_info` is upstream's
+again.  It removed 7 of the 26 conflicts in the trial merge of 2.47.  The
+other hooks still cause 9 conflicts, because each hook is a line next to an
+upstream change.
 
 ## Phase 4: `#if 0` blocks (evaluate by the trial-merge numbers)
 
@@ -291,8 +301,9 @@ these, in the comment at the top of the shim `sysdep.h`:
 | 11 | Document the conventions            | low    |        0 |      0 |
 | 12 | Check the diff size in CI           | low    |        0 |      0 |
 | 13 | Warning fixes and cosmetic edits    | low    |        ? |     41 |
+| 14 | One location-operation hook         | low    |        8 |      8 |
 
-PRs 1 through 12 have landed.  "Estimate" is a rough estimate of the changed
+PRs 1 through 13 have landed.  "Estimate" is a rough estimate of the changed
 lines that each PR removes from the diff, counting a line that Fjalar
 replaced as one line.  "Actual" is the decrease in the number of added plus
 removed lines that the trial merge reports, which counts a replaced line
@@ -311,3 +322,4 @@ Trial merges of 2.47 (`./merge-binutils.sh --trial 2.47`), cumulative:
 | PR 9                |     205 |   445 |     120 |        45 |
 | PR 10               |     191 |   412 |      99 |        35 |
 | PR 13               |     179 |   389 |      81 |        26 |
+| PR 14               |     171 |   381 |      81 |        19 |

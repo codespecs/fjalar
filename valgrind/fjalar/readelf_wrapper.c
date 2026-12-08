@@ -100,7 +100,10 @@ fjalar_harvest_section (const char *name, const Elf_Internal_Shdr *section)
    Unlike display_debug_section, it recognizes only the uncompressed name
    of a section, and it does not free a section after displaying it,
    because Fjalar's harvested data points into some sections, such as
-   .debug_str.  It returns false if the section has the NOBITS type.  */
+   .debug_str.  Before it displays the .debug_info section, it makes the
+   first of process_debug_info's two passes over the section, because
+   display_debug_info makes only the second.  It returns false if the
+   section has the NOBITS type.  */
 static bool
 fjalar_display_debug_section (Elf_Internal_Shdr * section, Filedata * filedata)
 {
@@ -137,7 +140,11 @@ fjalar_display_debug_section (Elf_Internal_Shdr * section, Filedata * filedata)
 	sec->name = sec->uncompressed_name;
 	if (load_specific_debug_section ((enum dwarf_section_display_enum) i,
 					 section, filedata))
-	  debug_displays[i].display (sec, filedata);
+	  {
+	    if (i == info)
+	      fjalar_load_debug_info (filedata);
+	    debug_displays[i].display (sec, filedata);
+	  }
 	break;
       }
 
